@@ -24,7 +24,7 @@ type postgresNativePaidReceipts struct{ db *sql.DB }
 
 func initializeNativePaidReceipts(ctx context.Context, db *sql.DB) error {
 	// A read-only rollout does not create or modify the receipt table.
-	if !nativeLabelFeatureConfigured() || (!nativePaidWriteEnabled() && !nativePaidTestEnabled()) {
+	if !nativeLabelFeatureConfigured() || (!anyNativePaidWriteEnabled() && !nativePaidTestEnabled()) {
 		return nil
 	}
 	if db == nil {

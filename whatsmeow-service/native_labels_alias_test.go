@@ -18,15 +18,16 @@ func TestPaidSessionPinRejectsReplacementPairing(t *testing.T) {
 	pn := types.NewJID("555000000000", types.DefaultUserServer)
 	lid := types.NewJID("123456789000", types.HiddenUserServer)
 	device := &store.Device{ID: &pn, LID: lid}
+	t.Setenv("NATIVE_PAID_ALLOWED_CHANNEL", "15")
 	t.Setenv("NATIVE_PAID_EXPECTED_SESSION_IDENTITY", nativePaidSessionIdentity(device))
-	if !nativePaidSessionMatches(device) {
+	if !nativePaidSessionMatches("15", device) {
 		t.Fatal("current session rejected")
 	}
 	device.LID = types.NewJID("123456789001", types.HiddenUserServer)
-	if nativePaidSessionMatches(device) {
+	if nativePaidSessionMatches("15", device) {
 		t.Fatal("replacement session accepted")
 	}
-	if nativePaidSessionMatches(nil) {
+	if nativePaidSessionMatches("15", nil) {
 		t.Fatal("missing session accepted")
 	}
 }

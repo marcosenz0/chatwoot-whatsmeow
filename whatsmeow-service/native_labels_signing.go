@@ -22,8 +22,21 @@ var paidLabelID = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 var paidJID = regexp.MustCompile(`^[0-9]{5,32}@(s\.whatsapp\.net|lid)$`)
 
 func nativeLabelChannelAllowed(channel string) bool {
-	allowed := os.Getenv("NATIVE_PAID_ALLOWED_CHANNEL")
-	return allowed != "" && channel == allowed
+	return channel != "" && (channel == os.Getenv("NATIVE_PAID_ALLOWED_CHANNEL") ||
+		channel == os.Getenv("NATIVE_PAID_ALLOWED_CHANNEL_SECONDARY"))
+}
+
+func nativePaidSetting(channel, name string) string {
+	if channel == "" {
+		return ""
+	}
+	if channel == os.Getenv("NATIVE_PAID_ALLOWED_CHANNEL") {
+		return os.Getenv(name)
+	}
+	if channel == os.Getenv("NATIVE_PAID_ALLOWED_CHANNEL_SECONDARY") {
+		return os.Getenv(name + "_SECONDARY")
+	}
+	return ""
 }
 
 // Extra catalogue scope does not authorize identity, association checks or writes.
@@ -41,20 +54,25 @@ func nativeLabelReadAllowed(channel string) bool {
 }
 
 func nativeLabelFeatureConfigured() bool {
-	return os.Getenv("NATIVE_PAID_ALLOWED_CHANNEL") != ""
+	return os.Getenv("NATIVE_PAID_ALLOWED_CHANNEL") != "" || os.Getenv("NATIVE_PAID_ALLOWED_CHANNEL_SECONDARY") != ""
 }
 
-func nativePaidWriteEnabled() bool {
-	return os.Getenv("NATIVE_PAID_WRITE_ENABLED") == "true"
+func nativePaidWriteEnabled(channel string) bool {
+	return nativePaidSetting(channel, "NATIVE_PAID_WRITE_ENABLED") == "true"
+}
+
+func anyNativePaidWriteEnabled() bool {
+	return nativePaidWriteEnabled(os.Getenv("NATIVE_PAID_ALLOWED_CHANNEL")) ||
+		nativePaidWriteEnabled(os.Getenv("NATIVE_PAID_ALLOWED_CHANNEL_SECONDARY"))
 }
 
 func nativePaidTestEnabled() bool {
 	return os.Getenv("NATIVE_PAID_TEST_WRITE_ENABLED") == "true"
 }
 
-func nativePaidAmountAllowed(amount int64) bool {
-	configured := os.Getenv("NATIVE_PAID_ALLOWED_AMOUNTS_CENTS")
-	if configured == "" {
+func nativePaidAmountAllowed(channel string, amount int64) bool {
+	configured := nativePaidSetting(channel, "NATIVE_PAID_ALLOWED_AMOUNTS_CENTS")
+	if configured == "" && channel == os.Getenv("NATIVE_PAID_ALLOWED_CHANNEL") {
 		configured = "1490,1290"
 	}
 	allowed := false
@@ -75,15 +93,15 @@ func paidSignatureVersion(req paidLabelRequest) string {
 	return "v1"
 }
 
-func nativePaidSessionMatches(device *store.Device) bool {
+func nativePaidSessionMatches(channel string, device *store.Device) bool {
 	actual := nativePaidSessionIdentity(device)
-	expected := os.Getenv("NATIVE_PAID_EXPECTED_SESSION_IDENTITY")
+	expected := nativePaidSetting(channel, "NATIVE_PAID_EXPECTED_SESSION_IDENTITY")
 	return actual != "" && len(expected) == 64 && subtle.ConstantTimeCompare([]byte(actual), []byte(expected)) == 1
 }
 
-func verifyConfiguredPaidCatalogue(cat *nativeLabelCatalog, requestedID string) error {
-	configured, err := strconv.ParseInt(os.Getenv("NATIVE_PAID_PREDEFINED_ID"), 10, 32)
-	if err != nil || os.Getenv("NATIVE_PAID_LABEL_ID") != requestedID {
+func verifyConfiguredPaidCatalogue(channel string, cat *nativeLabelCatalog, requestedID string) error {
+	configured, err := strconv.ParseInt(nativePaidSetting(channel, "NATIVE_PAID_PREDEFINED_ID"), 10, 32)
+	if err != nil || nativePaidSetting(channel, "NATIVE_PAID_LABEL_ID") != requestedID {
 		return errors.New("paid_label_not_configured")
 	}
 	cat.mu.Lock()
@@ -108,18 +126,19 @@ func paidRequestHash(req paidLabelRequest, channel string) string {
 }
 
 func validatePaidLabelSignature(req paidLabelRequest, channel, signature string, now time.Time) error {
-	secret := os.Getenv("NATIVE_PAID_SIGNING_SECRET")
-	enabled := nativePaidWriteEnabled()
+	secret := nativePaidSetting(channel, "NATIVE_PAID_SIGNING_SECRET")
+	enabled := nativePaidWriteEnabled(channel)
 	if req.purpose == "test" {
 		secret = os.Getenv("NATIVE_PAID_TEST_SIGNING_SECRET")
-		enabled = nativePaidTestEnabled() && os.Getenv("NATIVE_PAID_TEST_JID") != "" && req.ChatJID == os.Getenv("NATIVE_PAID_TEST_JID")
+		enabled = channel == os.Getenv("NATIVE_PAID_ALLOWED_CHANNEL") && nativePaidTestEnabled() &&
+			os.Getenv("NATIVE_PAID_TEST_JID") != "" && req.ChatJID == os.Getenv("NATIVE_PAID_TEST_JID")
 	}
-	account, err := strconv.ParseInt(os.Getenv("NATIVE_PAID_ALLOWED_ACCOUNT"), 10, 64)
+	account, err := strconv.ParseInt(nativePaidSetting(channel, "NATIVE_PAID_ALLOWED_ACCOUNT"), 10, 64)
 	if !enabled || len(secret) < 32 || !nativeLabelChannelAllowed(channel) || err != nil || account <= 0 || req.AccountID != account || req.ConversationID <= 0 {
 		return errors.New("scope_invalid")
 	}
-	configuredLabel := os.Getenv("NATIVE_PAID_LABEL_ID")
-	if configuredLabel == "" || req.LabelID != configuredLabel || !nativePaidAmountAllowed(req.AmountCents) || !paidOrderID.MatchString(req.OrderID) || !paidNonce.MatchString(req.Nonce) || !paidLabelID.MatchString(req.LabelID) || !paidJID.MatchString(req.ChatJID) {
+	configuredLabel := nativePaidSetting(channel, "NATIVE_PAID_LABEL_ID")
+	if configuredLabel == "" || req.LabelID != configuredLabel || !nativePaidAmountAllowed(channel, req.AmountCents) || !paidOrderID.MatchString(req.OrderID) || !paidNonce.MatchString(req.Nonce) || !paidLabelID.MatchString(req.LabelID) || !paidJID.MatchString(req.ChatJID) {
 		return errors.New("input_invalid")
 	}
 	if req.ExpiresUnix <= now.Unix() || req.ExpiresUnix > now.Add(90*time.Second).Unix() {

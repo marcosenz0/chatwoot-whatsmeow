@@ -119,3 +119,33 @@ func TestOwnerSmokeTestCannotAuthorizeCustomerOrProductionSale(t *testing.T) {
 		t.Fatal("disabled smoke test accepted")
 	}
 }
+
+func TestSecondaryPaidAuthorizationUsesOnlyItsOwnConfiguration(t *testing.T) {
+	request := syntheticPaidRequest(t)
+	const secondary = "28"
+	const secondarySecret = "separate-synthetic-secondary-signing-secret"
+	t.Setenv("NATIVE_PAID_ALLOWED_CHANNEL_SECONDARY", secondary)
+	t.Setenv("NATIVE_PAID_ALLOWED_ACCOUNT_SECONDARY", "2")
+	t.Setenv("NATIVE_PAID_LABEL_ID_SECONDARY", "secondary-paid")
+	t.Setenv("NATIVE_PAID_SIGNING_SECRET_SECONDARY", secondarySecret)
+	t.Setenv("NATIVE_PAID_WRITE_ENABLED_SECONDARY", "true")
+	t.Setenv("NATIVE_PAID_ALLOWED_AMOUNTS_CENTS_SECONDARY", "1400,1490,1500")
+	request.LabelID = "secondary-paid"
+	request.AmountCents = 1400
+	sign := func(secret string, value paidLabelRequest) string {
+		mac := hmac.New(sha256.New, []byte(secret))
+		mac.Write([]byte(paidPayload(value, secondary)))
+		return hex.EncodeToString(mac.Sum(nil))
+	}
+	if err := validatePaidLabelSignature(request, secondary, sign(secondarySecret, request), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if validatePaidLabelSignature(request, secondary, sign("synthetic-secret-not-used-in-production-32-bytes", request), time.Now()) == nil {
+		t.Fatal("primary signing key accepted on the secondary channel")
+	}
+	t.Setenv("NATIVE_PAID_ALLOWED_AMOUNTS_CENTS_SECONDARY", "")
+	request.AmountCents = 1490
+	if validatePaidLabelSignature(request, secondary, sign(secondarySecret, request), time.Now()) == nil {
+		t.Fatal("secondary channel fell back to the primary amount policy")
+	}
+}

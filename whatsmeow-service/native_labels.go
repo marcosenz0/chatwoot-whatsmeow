@@ -218,7 +218,7 @@ func handleNativePaidMutation(c *gin.Context, purpose string) {
 		c.JSON(http.StatusConflict, gin.H{"error": "session_not_connected"})
 		return
 	}
-	if !nativePaidSessionMatches(client.Store) {
+	if !nativePaidSessionMatches(c.Param("channel_id"), client.Store) {
 		c.JSON(http.StatusConflict, gin.H{"error": "session_identity_mismatch"})
 		return
 	}
@@ -238,7 +238,7 @@ func handleNativePaidMutation(c *gin.Context, purpose string) {
 		c.JSON(http.StatusConflict, gin.H{"error": "verified_paid_label_not_matched"})
 		return
 	}
-	if err = verifyConfiguredPaidCatalogue(cat, req.LabelID); err != nil {
+	if err = verifyConfiguredPaidCatalogue(c.Param("channel_id"), cat, req.LabelID); err != nil {
 		c.JSON(http.StatusConflict, gin.H{"error": "verified_paid_label_not_configured"})
 		return
 	}
@@ -268,7 +268,7 @@ func handleCheckNativePaidLabel(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"error": "session_not_connected"})
 		return
 	}
-	if !nativePaidSessionMatches(client.Store) {
+	if !nativePaidSessionMatches(c.Param("channel_id"), client.Store) {
 		c.JSON(http.StatusConflict, gin.H{"error": "session_identity_mismatch"})
 		return
 	}
