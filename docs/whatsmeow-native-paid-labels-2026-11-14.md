@@ -136,3 +136,12 @@ Published-image CI, runtime digest/reconnect, real catalogue/identity, signer/ou
 provisioning and actual label observation passed as described above. Local tests
 alone applied no labels. Meta attribution and the separate receipt-name policy
 must still be assessed independently; do not treat either as bank confirmation.
+
+
+## Second production inbox, November 30
+
+The same native endpoints now support an optional second inbox. Its account, signing secret, WhatsApp session fingerprint, label and allowed amounts are read from the corresponding settings with the `_SECONDARY` suffix. The channel selection setting is `NATIVE_PAID_ALLOWED_CHANNEL_SECONDARY`. The owner-only test remains restricted to the primary inbox. The secondary session rejects the primary secret and cannot inherit its amount policy.
+
+The Principal bridge activated the second scope only for inbox 28 and the existing connected WhatsApp ending in 7347. The operator cross-checked the four approved receipts against the two reversible WhatsApp identifiers in each corresponding Chatwoot contact. Each write returned HTTP 202, and an authenticated lookup observed Pago on each exact target. This operation used the existing connected session. The Cida exception was explicitly approved at the actual amount of R$ 14,00. The Predefined Pago ID is 4, and the application remains independent of receipt settlement and Meta reporting.
+
+The service passed dependency and Go tests, race, vet and image publication in [GitHub Actions](https://github.com/marcosenz0/chatwoot-whatsmeow/actions/runs/46490962777). Principal was deployed and verified first. MX and MD then received the same immutable image, `sha256:c1186a67a9040c60d92d322becfec0520af4b6dd164e38dd53339068fa794d11`, and their connected session identities matched their pre-deployment snapshots. The deployment used the live Swarm service definitions, with root-only snapshots for rollback. Principal's original paid scope remains 15. Inbox 27 remains catalogue-only, and MX and MD have no second paid scope configured.
