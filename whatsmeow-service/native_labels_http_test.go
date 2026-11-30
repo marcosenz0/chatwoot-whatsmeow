@@ -39,4 +39,25 @@ func TestLabelRoutesRequireInternalToken(t *testing.T) {
 	if out.Code != http.StatusConflict {
 		t.Fatalf("unconnected session returned %d", out.Code)
 	}
+
+	t.Setenv("NATIVE_LABEL_READ_CHANNELS", " 27,28, ")
+	for _, route := range []struct {
+		method, path string
+		status       int
+	}{
+		{http.MethodGet, "/sessions/27/native-labels", http.StatusConflict},
+		{http.MethodGet, "/sessions/28/native-labels", http.StatusConflict},
+		{http.MethodGet, "/sessions/29/native-labels", http.StatusForbidden},
+		{http.MethodPost, "/sessions/27/native-labels/check", http.StatusForbidden},
+		{http.MethodPost, "/sessions/28/native-labels/identity", http.StatusForbidden},
+		{http.MethodPost, "/sessions/27/native-labels/paid", http.StatusUnauthorized},
+	} {
+		req := httptest.NewRequest(route.method, route.path, strings.NewReader(`{"label_id":"4","chat_jid":"123456789@s.whatsapp.net"}`))
+		req.Header.Set("X-Whatsmeow-Internal-Token", "synthetic-test-only")
+		out := httptest.NewRecorder()
+		r.ServeHTTP(out, req)
+		if out.Code != route.status {
+			t.Errorf("%s %s: got %d, want %d", route.method, route.path, out.Code, route.status)
+		}
+	}
 }

@@ -26,6 +26,20 @@ func nativeLabelChannelAllowed(channel string) bool {
 	return allowed != "" && channel == allowed
 }
 
+// Extra catalogue scope does not authorize identity, association checks or writes.
+func nativeLabelReadAllowed(channel string) bool {
+	if nativeLabelChannelAllowed(channel) {
+		return true
+	}
+	for _, allowed := range strings.Split(os.Getenv("NATIVE_LABEL_READ_CHANNELS"), ",") {
+		allowed = strings.TrimSpace(allowed)
+		if allowed != "" && channel == allowed {
+			return true
+		}
+	}
+	return false
+}
+
 func nativeLabelFeatureConfigured() bool {
 	return os.Getenv("NATIVE_PAID_ALLOWED_CHANNEL") != ""
 }

@@ -12,6 +12,7 @@ on:
       - codex/whatsmeow-deleted-messages
       - codex/marcoxia-pix-keys
       - codex/whatsmeow-native-paid-labels
+      - codex/whatsmeow-listas
     paths:
       - 'whatsmeow-service/**'
       - '.github/workflows/whatsmeow_service.yml'

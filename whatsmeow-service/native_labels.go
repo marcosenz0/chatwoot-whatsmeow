@@ -154,7 +154,7 @@ func nativePaidSessionIdentity(device *store.Device) string {
 }
 
 func handleReadNativeLabels(c *gin.Context) {
-	if !nativeLabelChannelAllowed(c.Param("channel_id")) {
+	if !nativeLabelReadAllowed(c.Param("channel_id")) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "native_labels_scope_disabled"})
 		return
 	}
