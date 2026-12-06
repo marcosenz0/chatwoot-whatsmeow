@@ -52,7 +52,7 @@ const channelIdentifier = computed(() =>
   </span>
   <VTooltip
     placement="right"
-    :delay="{ show: 400, hide: 0 }"
+    :delay="{ show: 200, hide: 0 }"
     class="flex-1 min-w-0"
   >
     <div class="truncate" data-test-id="channel-leaf-label">

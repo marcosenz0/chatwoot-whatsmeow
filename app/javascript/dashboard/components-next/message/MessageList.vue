@@ -272,7 +272,7 @@ const getInReplyToMessage = parentMessage => {
         :inbox-supports-reply-to="inboxSupportsReplyTo"
         :current-user-id="currentUserId"
         :is-selection-mode="isSelectionMode"
-        :is-selected="selectedMessageIds.includes(message.id)"
+        :is-selected="selectedMessageIds.includes(entry.message.id)"
         data-clarity-mask="True"
         @retry="emit('retry', entry.message)"
         @select="emit('select', selectionPayload(entry.message, index))"

@@ -67,7 +67,7 @@ describe('ChannelLeaf', () => {
       },
     });
 
-    expect(wrapper.get('[data-delay]').attributes('data-delay')).toBe('400');
+    expect(wrapper.get('[data-delay]').attributes('data-delay')).toBe('200');
     expect(wrapper.get('.tooltip span').text()).toBe('Website');
     expect(wrapper.get('.tooltip bdi').text()).toBe('support@example.com');
   });

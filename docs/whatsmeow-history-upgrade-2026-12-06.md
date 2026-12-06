@@ -2,7 +2,7 @@
 
 ## Interface e sincronização
 
-- A dica de canal na barra lateral abre após 400 ms. O nome e o identificador ficam em linhas separadas. Telefones brasileiros preservam os dígitos recebidos e aparecem no formato `+55 63 99264-5568` ou `+55 63 9264-5568`.
+- A dica de canal na barra lateral abre após 200 ms, metade do atraso da entrega inicial. O nome e o identificador ficam em linhas separadas. Telefones brasileiros preservam os dígitos recebidos e aparecem no formato `+55 63 99264-5568` ou `+55 63 9264-5568`.
 - O painel distingue a janela automática da data de importação manual. Sincronizar e pausar usam apenas a ação correspondente, enquanto Salvar preferências aplica o período e a automação.
 - A contagem em destaque representa registros de histórico processados pelo conector. O contador anterior de mensagens disponíveis incluía mensagens e atividades já existentes na caixa. A tela sinaliza falhas e solicitações sem resposta do WhatsApp.
 - A auditoria da caixa principal da captura observou importação ativa configurada para sete dias e solicitações que ficaram sem resposta. O WhatsApp fornece histórico em lotes conforme disponibilidade. Os testes de início, pausa e salvamento usaram dados sintéticos.
@@ -27,3 +27,9 @@
 - As 48 migrações foram verificadas em cada banco. As consultas autenticadas leram o estado do histórico de sete caixas Whatsmeow e consultaram pipelines, assistentes e lotes de revisão em quatro contas. Os assets publicados continham a interface nova.
 - Foram comparadas 38 configurações Swarm e 34 registros no EasyPanel. A auditoria confirmou os seis pins da aplicação, as configurações existentes e os mesmos seis containers de integração. As impressões digitais das sessões WhatsApp e Telegram coincidiram antes e depois, inclusive os estados desconectados e o estado de erro Telegram pré-existente no MD.
 - Os backups separados ficaram na VPS. O pin anterior dos aplicativos era `fork-10f60eae29b81d26ee9eb4cd8938ccbfce50bff1`. Um eventual retorno de imagem deve considerar as migrações 4.20.3 já aplicadas e manter as bases em uso.
+
+## Correção da lista de mensagens e da dica de canal
+
+- As conversas reportadas na principal continham 465 e 13 registros de mensagem, respectivamente. O endpoint de mensagens respondeu HTTP 200 com a primeira página de ambas. As verificações da publicação inicial cobriram as APIs e a interface de configurações. A lista de mensagens da conversa não foi aberta durante aquela validação.
+- A mesclagem com a timeline de campanhas passou cada mensagem em `entry.message`, mas a seleção ainda buscava o ID no nome anterior. A referência inválida interrompia a renderização mesmo com seleção desativada. O componente agora usa o ID da mensagem da entrada em ambas as operações de seleção.
+- Os links de canal usam a dica formatada do componente e dispensam o título nativo do navegador. Os links sem componente próprio mantêm o título.

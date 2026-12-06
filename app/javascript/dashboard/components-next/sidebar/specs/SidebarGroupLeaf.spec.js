@@ -40,6 +40,7 @@ describe('SidebarGroupLeaf', () => {
     const wrapper = mountLeaf({ badgeCount: 7 });
     const badge = wrapper.find('[data-test-id="sidebar-unread-badge"]');
 
+    expect(wrapper.get('a').attributes('title')).toBe('Support');
     expect(badge.exists()).toBe(true);
     expect(badge.text()).toBe('7');
   });
@@ -60,7 +61,7 @@ describe('SidebarGroupLeaf', () => {
     );
   });
 
-  it('passes unread count to custom leaf components', () => {
+  it('passes the unread count and leaves tooltip rendering to custom leaves', () => {
     const wrapper = mountLeaf({
       badgeCount: 4,
       component: leafProps =>
@@ -72,5 +73,6 @@ describe('SidebarGroupLeaf', () => {
     });
 
     expect(wrapper.find('[data-test-id="custom-leaf-count"]').text()).toBe('4');
+    expect(wrapper.get('a').attributes('title')).toBeUndefined();
   });
 });
