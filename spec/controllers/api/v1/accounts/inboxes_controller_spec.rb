@@ -535,9 +535,9 @@ RSpec.describe 'Inboxes API', type: :request do
         let(:webhook_setup_service) { instance_double(Whatsapp::WebhookSetupService, perform: true) }
 
         before do
-          stub_request(:get, %r{graph\.facebook\.com/v14\.0/654321/message_templates})
+          stub_request(:get, %r{graph\.facebook\.com/v22\.0/654321/message_templates})
             .to_return(status: 200, body: { data: [] }.to_json, headers: { 'Content-Type' => 'application/json' })
-          stub_request(:get, %r{graph\.facebook\.com/v14\.0/654321/phone_numbers})
+          stub_request(:get, %r{graph\.facebook\.com/v22\.0/654321/phone_numbers})
             .to_return(status: 200, body: { data: [{ id: '123456' }] }.to_json, headers: { 'Content-Type' => 'application/json' })
           allow(Whatsapp::WebhookSetupService).to receive(:new).and_return(webhook_setup_service)
         end
@@ -679,16 +679,16 @@ RSpec.describe 'Inboxes API', type: :request do
       end
 
       it 'adds an app secret to a manual whatsapp cloud inbox and conforms to the documented contract' do
-        stub_request(:get, %r{graph\.facebook\.com/v14\.0/.*/message_templates})
+        stub_request(:get, %r{graph\.facebook\.com/v22\.0/.*/message_templates})
           .to_return(status: 200, body: { data: [] }.to_json, headers: { 'Content-Type' => 'application/json' })
-        stub_request(:get, %r{graph\.facebook\.com/v14\.0/.*/phone_numbers})
+        stub_request(:get, %r{graph\.facebook\.com/v22\.0/.*/phone_numbers})
           .to_return(status: 200, body: { data: [{ id: '123456' }] }.to_json,
                      headers: { 'Content-Type' => 'application/json' })
         # An existing manual inbox created before the app secret was required.
         whatsapp_channel = build(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false,
                                                     validate_provider_config: false,
                                                     provider_config: { 'api_key' => 'test_key', 'phone_number_id' => '123456',
-                                                                       'source' => 'manual_setup_v2' })
+                                                                       'source' => 'manual_setup_v2', 'business_account_id' => '654321' })
         whatsapp_channel.save!(validate: false)
         whatsapp_inbox = create(:inbox, channel: whatsapp_channel, account: account)
 

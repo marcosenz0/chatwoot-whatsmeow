@@ -79,12 +79,6 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
     head :ok
   end
 
-  def reset_secret
-    return head :not_found unless @inbox.api?
-
-    @inbox.channel.reset_secret!
-  end
-
   def whatsmeow_session
     handle_whatsmeow_session do |client|
       client.create(force_new: force_new_whatsmeow_session?)
@@ -244,6 +238,7 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
   rescue Whatsmeow::SessionClient::Error => e
     render json: { message: e.message }, status: :bad_gateway
   end
+
   def inbox_scope = policy_scope(Current.account.inboxes)
 
   def fetch_inbox
