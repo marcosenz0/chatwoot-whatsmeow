@@ -143,6 +143,23 @@ const INBOX_IDENTIFIER_RESOLVERS = {
 export const getInboxIdentifier = inbox =>
   INBOX_IDENTIFIER_RESOLVERS[inbox?.channel_type]?.(inbox) || '';
 
+const PHONE_INBOX_TYPES = new Set([
+  INBOX_TYPES.WHATSAPP,
+  INBOX_TYPES.WHATSMEOW,
+  INBOX_TYPES.SMS,
+  INBOX_TYPES.TELEGRAM_PERSONAL,
+  INBOX_TYPES.TWILIO,
+]);
+
+export const getInboxDisplayIdentifier = inbox => {
+  const identifier = getInboxIdentifier(inbox);
+  if (!PHONE_INBOX_TYPES.has(inbox?.channel_type)) return identifier;
+
+  const compact = identifier.replace(/[ ().-]/g, '');
+  const match = compact.match(/^\+?55(\d{2})(\d{4,5})(\d{4})$/);
+  return match ? `+55 ${match[1]} ${match[2]}-${match[3]}` : identifier;
+};
+
 export const getInboxSource = (type, phoneNumber, inbox) =>
   getInboxIdentifier({
     ...inbox,

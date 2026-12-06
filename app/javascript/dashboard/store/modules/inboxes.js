@@ -450,6 +450,7 @@ export const mutations = {
   [types.default.SET_INBOXES_ITEM]: MutationHelpers.setSingleRecord,
   [types.default.ADD_INBOXES]: MutationHelpers.create,
   [types.default.EDIT_INBOXES]: MutationHelpers.update,
+  UPDATE_WHATSMEOW_HISTORY: MutationHelpers.updateAttributes,
   [types.default.DELETE_INBOXES]: MutationHelpers.destroy,
 };
 

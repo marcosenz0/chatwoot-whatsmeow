@@ -2,7 +2,8 @@
 import { computed } from 'vue';
 import Icon from 'next/icon/Icon.vue';
 import ChannelIcon from 'next/icon/ChannelIcon.vue';
-import { getInboxIdentifier } from 'dashboard/helper/inbox';
+import { Tooltip as VTooltip } from 'floating-vue';
+import { getInboxDisplayIdentifier } from 'dashboard/helper/inbox';
 import SidebarUnreadBadge from './SidebarUnreadBadge.vue';
 
 const props = defineProps({
@@ -28,8 +29,11 @@ const props = defineProps({
 const historyState = computed(
   () => props.inbox.history_sync_state || props.inbox.historySyncState || {}
 );
-const historyActive = computed(() =>
-  ['syncing', 'waiting'].includes(historyState.value.phase)
+const historyActive = computed(
+  () =>
+    ['syncing', 'waiting'].includes(historyState.value.phase) &&
+    (historyState.value.manual ||
+      (props.inbox.history_sync_auto ?? props.inbox.historySyncAuto) !== false)
 );
 const IDENTIFIER_SEPARATOR = '·';
 
@@ -37,12 +41,8 @@ const reauthorizationRequired = computed(
   () => props.inbox.reauthorization_required
 );
 
-const channelIdentifier = computed(() => getInboxIdentifier(props.inbox));
-
-const rowTitle = computed(() =>
-  channelIdentifier.value
-    ? `${props.label} ${IDENTIFIER_SEPARATOR} ${channelIdentifier.value}`
-    : props.label
+const channelIdentifier = computed(() =>
+  getInboxDisplayIdentifier(props.inbox)
 );
 </script>
 
@@ -50,35 +50,53 @@ const rowTitle = computed(() =>
   <span class="size-4 grid place-content-center rounded-full relative">
     <ChannelIcon :inbox="inbox" class="size-4" />
   </span>
-  <div
-    :title="rowTitle"
-    class="flex-1 truncate min-w-0"
-    data-test-id="channel-leaf-label"
+  <VTooltip
+    placement="right"
+    :delay="{ show: 400, hide: 0 }"
+    class="flex-1 min-w-0"
   >
-    {{ label }}
-    <template v-if="channelIdentifier">
-      <span aria-hidden="true" class="text-n-slate-9 mx-0.5">
-        {{ IDENTIFIER_SEPARATOR }}
+    <div class="truncate" data-test-id="channel-leaf-label">
+      {{ label }}
+      <template v-if="channelIdentifier">
+        <span aria-hidden="true" class="text-n-slate-9 mx-0.5">
+          {{ IDENTIFIER_SEPARATOR }}
+        </span>
+        <bdi
+          dir="auto"
+          class="text-n-slate-9"
+          data-test-id="channel-identifier"
+        >
+          {{ channelIdentifier }}
+        </bdi>
+      </template>
+      <span
+        v-if="historyActive"
+        class="flex items-center gap-1 text-xs text-n-blue-11"
+        role="status"
+      >
+        <span class="i-lucide-loader-circle size-3 shrink-0 animate-spin" />
+        <span class="truncate">
+          {{
+            historyState.phase === 'waiting'
+              ? $t(
+                  'INBOX_MGMT.SETTINGS_POPUP.WHATSMEOW.HISTORY.SIDEBAR_WAITING'
+                )
+              : $t('INBOX_MGMT.SETTINGS_POPUP.WHATSMEOW.HISTORY.SIDEBAR', {
+                  count: historyState.imported || 0,
+                })
+          }}
+        </span>
       </span>
-      <bdi dir="auto" class="text-n-slate-9" data-test-id="channel-identifier">
-        {{ channelIdentifier }}
-      </bdi>
+    </div>
+    <template #popper>
+      <div class="flex max-w-64 flex-col items-start gap-0.5">
+        <span class="break-all font-semibold">{{ label }}</span>
+        <bdi v-if="channelIdentifier" dir="auto" class="break-all opacity-85">
+          {{ channelIdentifier }}
+        </bdi>
+      </div>
     </template>
-    <span
-      v-if="historyActive"
-      class="flex items-center gap-1 text-xs text-n-blue-11"
-      role="status"
-    >
-      <span class="i-lucide-loader-circle size-3 animate-spin" />
-      {{
-        historyState.phase === 'waiting'
-          ? $t('INBOX_MGMT.SETTINGS_POPUP.WHATSMEOW.HISTORY.SIDEBAR_WAITING')
-          : $t('INBOX_MGMT.SETTINGS_POPUP.WHATSMEOW.HISTORY.SIDEBAR', {
-              count: historyState.stored || 0,
-            })
-      }}
-    </span>
-  </div>
+  </VTooltip>
   <SidebarUnreadBadge :count="badgeCount" />
   <div
     v-if="reauthorizationRequired"
