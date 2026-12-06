@@ -585,7 +585,7 @@ export default {
       );
     },
     quotedReplyPreference() {
-      return this.fetchQuotedReplyFlagFromUISettings(this.channelType);
+      return !!this.fetchQuotedReplyFlagFromUISettings(this.channelType);
     },
     shouldShowQuotedReplyToggle() {
       return this.isAnEmailChannel && !this.isOnPrivateNote;

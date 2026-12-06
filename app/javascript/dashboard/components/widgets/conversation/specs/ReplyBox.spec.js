@@ -790,7 +790,12 @@ describe('ReplyBox', () => {
       content_attributes: { email: { from: ['priya@example.com'] } },
     };
     const mountEmail = () =>
-      mountWith({ inbox: EMAIL_INBOX, chat: REPLIABLE, lastEmail: LAST_EMAIL });
+      mountWith({
+        inbox: EMAIL_INBOX,
+        chat: REPLIABLE,
+        lastEmail: LAST_EMAIL,
+        uiSettings: { channel_email_quoted_reply_enabled: true },
+      });
 
     it('flags a reply that ends with the appended thread', () => {
       const { wrapper } = mountEmail();

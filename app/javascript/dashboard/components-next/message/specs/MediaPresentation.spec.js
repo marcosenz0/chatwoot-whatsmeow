@@ -17,6 +17,8 @@ const store = createStore({
   getters: {
     'inboxes/getInbox': () => () => ({ channel_type: 'Channel::Whatsmeow' }),
     'globalConfig/isOnChatwootCloud': () => false,
+    getAutoTranslate: () => ({ enabled: false, language: null }),
+    getMessageTranslationState: () => () => ({ pending: false }),
   },
 });
 

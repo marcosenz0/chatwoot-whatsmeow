@@ -44,14 +44,7 @@ describe('useUISettings', () => {
     const { updateUISettings } = useUISettings();
     updateUISettings({ enter_to_send_enabled: true });
     expect(mockDispatch).toHaveBeenCalledWith('updateUISettings', {
-      uiSettings: {
-        enter_to_send_enabled: true,
-        is_ct_labels_open: true,
-        conversation_sidebar_items_order:
-          DEFAULT_CONVERSATION_SIDEBAR_ITEMS_ORDER,
-        contact_sidebar_items_order: DEFAULT_CONTACT_SIDEBAR_ITEMS_ORDER,
-        editor_message_key: 'enter',
-      },
+      uiSettings: { enter_to_send_enabled: true },
     });
   });
 
@@ -59,13 +52,7 @@ describe('useUISettings', () => {
     const { toggleSidebarUIState } = useUISettings();
     toggleSidebarUIState('is_ct_labels_open');
     expect(mockDispatch).toHaveBeenCalledWith('updateUISettings', {
-      uiSettings: {
-        is_ct_labels_open: false,
-        conversation_sidebar_items_order:
-          DEFAULT_CONVERSATION_SIDEBAR_ITEMS_ORDER,
-        contact_sidebar_items_order: DEFAULT_CONTACT_SIDEBAR_ITEMS_ORDER,
-        editor_message_key: 'enter',
-      },
+      uiSettings: { is_ct_labels_open: false },
     });
   });
 
@@ -93,10 +80,7 @@ describe('useUISettings', () => {
     const { setSignatureFlagForInbox } = useUISettings();
     setSignatureFlagForInbox('email', true);
     expect(mockDispatch).toHaveBeenCalledWith('updateUISettings', {
-      uiSettings: {
-        email_signature_enabled: true,
-        editor_message_key: 'enter',
-      },
+      uiSettings: { email_signature_enabled: true },
     });
   });
 
@@ -117,7 +101,9 @@ describe('useUISettings', () => {
 
   it('fetches quoted reply flag from UI settings correctly', () => {
     const { fetchQuotedReplyFlagFromUISettings } = useUISettings();
+    getUISettingsMock.value.channel_email_quoted_reply_enabled = true;
     expect(fetchQuotedReplyFlagFromUISettings('Channel::Email')).toBe(true);
+    delete getUISettingsMock.value.channel_email_quoted_reply_enabled;
   });
 
   it('returns correct value for isEditorHotKeyEnabled when editor_message_key is configured', () => {
