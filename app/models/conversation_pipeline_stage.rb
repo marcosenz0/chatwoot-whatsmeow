@@ -5,7 +5,7 @@ class ConversationPipelineStage < ApplicationRecord
   belongs_to :conversation_pipeline
   has_many :conversations, dependent: :nullify
 
-  enum category: { open: 0, won: 1, lost: 2 }
+  enum :category, { open: 0, won: 1, lost: 2 }
 
   validates :name, presence: true
   validates :internal_name, presence: true,

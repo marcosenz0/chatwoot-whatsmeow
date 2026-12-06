@@ -1,6 +1,8 @@
 class Whatsapp::OneoffCampaignService
   pattr_initialize [:campaign!]
 
+  BATCH_SIZE = 100
+
   def perform
     validate_campaign!
     deliveries = campaign.with_lock do

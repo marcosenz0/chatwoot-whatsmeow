@@ -12,7 +12,9 @@
     "Bem-vindo ao #{brand_name}. Precisamos verificar seu endereço de e-mail antes de você começar a usar sua conta."
   supporting_text = 'Leva só um instante.'
   action_text = 'Confirmar minha conta'
-  action_url = frontend_url('auth/confirmation', confirmation_token: @token)
+  confirmation_params = { confirmation_token: @token }
+  confirmation_params[:route_url] = params[:redirect_url] if params[:redirect_url].present?
+  action_url = frontend_url('auth/confirmation', **confirmation_params)
   info_title = nil
   info_text = nil
   detail_rows = []
@@ -42,10 +44,10 @@
     end
     supporting_text = 'Crie sua conta para começar a colaborar com sua equipe.'
     action_text = 'Aceitar convite'
-    action_url = frontend_url(
-      'auth/password/edit',
-      reset_password_token: @resource.send(:set_reset_password_token)
-    )
+    reset_password_params = { reset_password_token: @resource.send(:set_reset_password_token) }
+    reset_password_params[:route_url] = params[:redirect_url] if params[:redirect_url].present?
+    reset_password_params[:sso_account_id] = params[:sso_account_id] if params[:sso_account_id].present?
+    action_url = frontend_url('auth/password/edit', **reset_password_params)
     detail_rows = [['Convidado por', inviter.name]]
     detail_rows << ['Espaço', account_name] if account_name.present?
   end

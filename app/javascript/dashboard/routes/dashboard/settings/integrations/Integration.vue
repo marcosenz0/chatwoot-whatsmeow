@@ -3,12 +3,12 @@ import { ref, computed } from 'vue';
 import { useStore } from 'vuex';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { frontendURL } from '../../../../helper/URLHelper';
 import { useAlert } from 'dashboard/composables';
 import { useBranding } from 'shared/composables/useBranding';
 
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
+import { frontendURL } from '../../../../helper/URLHelper';
 
 const props = defineProps({
   integrationId: {
@@ -20,6 +20,7 @@ const props = defineProps({
   integrationEnabled: { type: Boolean, default: false },
   integrationAction: { type: String, default: '' },
   integrationLogo: { type: String, default: '' },
+  hideEnabledAction: { type: Boolean, default: false },
   actionButtonText: { type: String, default: '' },
   deleteConfirmationText: { type: Object, default: () => ({}) },
 });
@@ -30,6 +31,7 @@ const router = useRouter();
 const { replaceInstallationName } = useBranding();
 
 const dialogRef = ref(null);
+const isDeleting = ref(false);
 
 const accountId = computed(() => store.getters.getCurrentAccountId);
 const logoFile = computed(
@@ -51,18 +53,21 @@ const closeDeletePopup = () => {
   }
 };
 
-const deleteIntegration = async () => {
+const confirmDeletion = async () => {
+  if (isDeleting.value) return;
+
+  isDeleting.value = true;
   try {
     await store.dispatch('integrations/deleteIntegration', props.integrationId);
-    useAlert(t('INTEGRATION_SETTINGS.DELETE.API.SUCCESS_MESSAGE'));
-  } catch (error) {
-    useAlert(t('INTEGRATION_SETTINGS.WEBHOOK.DELETE.API.ERROR_MESSAGE'));
+  } catch {
+    useAlert(t('INTEGRATION_SETTINGS.DELETE.API.ERROR_MESSAGE'));
+    return;
+  } finally {
+    isDeleting.value = false;
   }
-};
 
-const confirmDeletion = () => {
   closeDeletePopup();
-  deleteIntegration();
+  useAlert(t('INTEGRATION_SETTINGS.DELETE.API.SUCCESS_MESSAGE'));
   router.push({ name: 'settings_applications' });
 };
 </script>
@@ -93,7 +98,10 @@ const confirmDeletion = () => {
         </p>
       </div>
     </div>
-    <div class="flex justify-center items-center mb-0">
+    <div
+      v-if="!integrationEnabled || !hideEnabledAction"
+      class="flex justify-center items-center mb-0"
+    >
       <router-link
         :to="
           frontendURL(
@@ -149,6 +157,8 @@ const confirmDeletion = () => {
         t('INTEGRATION_SETTINGS.WEBHOOK.DELETE.CONFIRM.YES')
       "
       :cancel-button-label="t('INTEGRATION_SETTINGS.WEBHOOK.DELETE.CONFIRM.NO')"
+      :is-loading="isDeleting"
+      :disable-close="isDeleting"
       @confirm="confirmDeletion"
     />
   </div>

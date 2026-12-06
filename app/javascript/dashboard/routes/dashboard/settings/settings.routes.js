@@ -1,8 +1,8 @@
-import { frontendURL } from '../../../helper/URLHelper';
 import {
   ROLES,
   CONVERSATION_PERMISSIONS,
 } from 'dashboard/constants/permissions.js';
+import { frontendURL } from '../../../helper/URLHelper';
 
 import account from './account/account.routes';
 import agent from './agents/agent.routes';
@@ -27,6 +27,7 @@ import profile from './profile/profile.routes';
 import security from './security/security.routes';
 import conversationWorkflow from './conversationWorkflow/conversationWorkflow.routes';
 import captain from './captain/captain.routes';
+import copilot from './copilot/copilot.routes';
 import data from './data/data.routes';
 import whatsappCloud from './whatsappCloud/whatsappCloud.routes';
 
@@ -73,5 +74,6 @@ export default {
     ...conversationWorkflow.routes,
     ...captain.routes,
     ...whatsappCloud.routes,
+    ...copilot.routes,
   ],
 };

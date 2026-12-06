@@ -1,8 +1,8 @@
-<p>Olá {{user.available_name}},</p>
+<p>Hi {{ user.available_name | escape }},</p>
 
 <p>
-  A conversa #{{conversation.display_id}} em {{ inbox.name }}
-  estourou o SLA de resolução na política {{ sla_policy.name }}.
+  Conversation #{{conversation.display_id}} in {{ inbox.name | escape }}
+  has missed the SLA for resolution time under policy {{ sla_policy.name | escape }}.
 </p>
 
 <p>

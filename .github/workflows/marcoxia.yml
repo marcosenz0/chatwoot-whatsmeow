@@ -130,7 +130,18 @@ jobs:
           sudo apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=2 \
           -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 \
           install -y --no-install-recommends ffmpeg libvips42
-      - run: bundle exec rake db:create db:schema:load db:migrate
+      - name: Rehearse migrations from the deployed 4.18 fork
+        run: |
+          base=10f60eae29b81d26ee9eb4cd8938ccbfce50bff1
+          git fetch --no-tags origin "$base"
+          git show "$base:db/schema.rb" > "$RUNNER_TEMP/fork-4.18-schema.rb"
+          SCHEMA="$RUNNER_TEMP/fork-4.18-schema.rb" bundle exec rails db:create db:schema:load
+          git diff --diff-filter=A --name-only "$base" HEAD -- db/migrate |
+            sed -n 's#db/migrate/\([0-9][0-9]*\)_.*#\1#p' |
+            while read -r version; do
+              psql -X -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -U "$POSTGRES_USERNAME" -d chatwoot_test -c "DELETE FROM schema_migrations WHERE version = '$version'"
+            done
+          bundle exec rails db:migrate
       - uses: actions/upload-artifact@v4
         with:
           name: marcoxia-schema
@@ -153,6 +164,9 @@ jobs:
           spec/services/whatsmeow
           spec/builders/conversation_builder_spec.rb
           spec/services/telegram_personal
+          spec/controllers/api/v1/accounts/inboxes_controller_spec.rb
+          spec/controllers/api/v1/accounts/conversations/messages_controller_spec.rb
+          spec/finders/conversation_finder_spec.rb
           spec/services/facebook/send_on_facebook_service_spec.rb
           spec/services/instagram/send_on_instagram_service_spec.rb
           spec/services/instagram/messenger/send_on_instagram_service_spec.rb
@@ -195,7 +209,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
-          file: Dockerfile
+          file: docker/Dockerfile
           platforms: linux/amd64
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/chatwoot-whatsmeow:fork-${{ github.sha }}

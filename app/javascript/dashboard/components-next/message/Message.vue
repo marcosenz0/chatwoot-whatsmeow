@@ -3,6 +3,7 @@ import { onMounted, onBeforeUnmount, computed, ref, toRefs, watch } from 'vue';
 import { useStore } from 'vuex';
 import { useTimeoutFn } from '@vueuse/core';
 import { useAlert, useTrack } from 'dashboard/composables';
+import { isContactSide } from 'dashboard/store/modules/conversations/helpers';
 import { useMapGetter } from 'dashboard/composables/store';
 import { emitter } from 'shared/helpers/mitt';
 import { useI18n } from 'vue-i18n';
@@ -17,6 +18,7 @@ import ContextMenu from 'dashboard/modules/conversations/components/MessageConte
 import { useBranding } from 'shared/composables/useBranding';
 import { isWhatsmeowSticker } from 'dashboard/helper/whatsmeowStickerHelper';
 import { getInstagramPreviewUrl } from 'dashboard/helper/instagramMediaHelper';
+import { useTranslations } from 'dashboard/composables/useTranslations';
 import { provideMessageContext } from './provider.js';
 import {
   MESSAGE_TYPES,
@@ -56,6 +58,8 @@ import WhatsappFlowResponseBubble from './bubbles/WhatsappFlowResponse.vue';
 import WhatsappReferral from './bubbles/Text/WhatsappReferral.vue';
 
 import MessageError from './MessageError.vue';
+import ForwardEmailPanel from './forward/ForwardEmailPanel.vue';
+import ForwardedEmailBanner from './forward/ForwardedEmailBanner.vue';
 
 /**
  * @typedef {Object} Attachment
@@ -170,6 +174,8 @@ const AUDIO_FILE_EXTENSIONS = [
 const contextMenuPosition = ref({});
 const showBackgroundHighlight = ref(false);
 const showContextMenu = ref(false);
+const showForwardEmail = ref(false);
+const forwardEmailPosition = ref({});
 const { t } = useI18n();
 const route = useRoute();
 const store = useStore();
@@ -177,6 +183,28 @@ const inboxGetter = useMapGetter('inboxes/getInbox');
 const inbox = computed(() => inboxGetter.value(props.inboxId) || {});
 const isOnChatwootCloud = useMapGetter('globalConfig/isOnChatwootCloud');
 const { replaceInstallationName } = useBranding();
+const autoTranslate = useMapGetter('getAutoTranslate');
+const translationState = useMapGetter('getMessageTranslationState');
+const showingOriginal = ref(false);
+const contactSide = computed(() =>
+  isContactSide(props.messageType, props.sender?.type ?? props.senderType)
+);
+const { translationContent } = useTranslations(
+  computed(() => props.contentAttributes),
+  contactSide
+);
+const displayedContent = computed(() =>
+  showingOriginal.value || !translationContent.value
+    ? props.content
+    : translationContent.value
+);
+
+const isAutoTranslated = computed(() => {
+  const { pending } = translationState.value(props.id);
+  return (
+    !!autoTranslate.value.language && (!!translationContent.value || pending)
+  );
+});
 
 const isCaptainMessage = computed(() => {
   const senderType = props.sender?.type ?? props.senderType;
@@ -464,6 +492,10 @@ const isLocallyDeleted = computed(() => {
 
   return !!isMessageDeleted.value && !!deletedBy;
 });
+const isForwardedEmail = computed(
+  () => !!props.contentAttributes?.forwardedMessageId && !isMessageDeleted.value
+);
+
 const shouldShowWhatsappReferral = computed(
   () =>
     variant.value === MESSAGE_VARIANTS.USER &&
@@ -474,7 +506,7 @@ const payloadForContextMenu = computed(() => ({
   id: props.id,
   attachments: props.attachments,
   content_attributes: props.contentAttributes,
-  content: props.content,
+  content: displayedContent.value,
   conversation_id: props.conversationId,
   source_id: props.sourceId,
   inbox_id: props.inboxId,
@@ -635,7 +667,10 @@ const contextMenuEnabledOptions = computed(() => {
     copyLink: !isFailedOrProcessing.value,
     select: isSelectableMessage.value,
     translate:
-      !isFailedOrProcessing.value && !isMessageDeleted.value && hasText,
+      !isFailedOrProcessing.value &&
+      !isMessageDeleted.value &&
+      hasText &&
+      !isAutoTranslated.value,
     replyTo:
       !props.private &&
       props.inboxSupportsReplyTo.outgoing &&
@@ -647,6 +682,11 @@ const contextMenuEnabledOptions = computed(() => {
     reaction: canReactToMessage.value,
     edit: canEditMessage.value,
     deleteForEveryone: canDeleteForEveryone.value,
+    forwardEmail:
+      props.isEmailInbox &&
+      !props.private &&
+      !isFailedOrProcessing.value &&
+      !isMessageDeleted.value,
     report:
       isOnChatwootCloud.value &&
       isCaptainMessage.value &&
@@ -707,6 +747,11 @@ function openContextMenu(e) {
 function closeContextMenu() {
   showContextMenu.value = false;
   contextMenuPosition.value = { x: null, y: null };
+}
+
+function openForwardEmail() {
+  forwardEmailPosition.value = { ...contextMenuPosition.value };
+  showForwardEmail.value = true;
 }
 
 function handleReplyTo() {
@@ -934,6 +979,9 @@ provideMessageContext({
   showInstagramLink,
   forwardMediaMessage: attachment => emit('forward', attachment),
   canReactToMessage,
+  showingOriginal,
+  contactSide,
+  isCaptainMessage,
   isPrivate: computed(() => props.private),
   variant,
   orientation,
@@ -1039,7 +1087,8 @@ provideMessageContext({
         :class="{
           'ltr:ml-8 rtl:mr-8 justify-end': orientation === ORIENTATION.RIGHT,
           'ltr:mr-8 rtl:ml-8': orientation === ORIENTATION.LEFT,
-          'flex-col items-start gap-2': shouldShowWhatsappReferral,
+          'flex-col items-start gap-2':
+            shouldShowWhatsappReferral || isForwardedEmail,
         }"
         @contextmenu="openContextMenu($event)"
       >
@@ -1067,6 +1116,7 @@ provideMessageContext({
               :avatar-url="avatarInfo.src"
             />
           </div>
+          <ForwardedEmailBanner v-if="isForwardedEmail" />
           <Component :is="componentToRender" />
           <div
             v-if="displayedReactionEmojis"
@@ -1099,6 +1149,7 @@ provideMessageContext({
             @open="openContextMenu"
             @close="closeContextMenu"
             @reply-to="handleReplyTo"
+            @forward-email="openForwardEmail"
             @react="handleReactToMessage"
             @select="handleSelect"
             @toggle-instagram-preview="showInstagramLink = !showInstagramLink"
@@ -1116,6 +1167,14 @@ provideMessageContext({
         :class="flexOrientationClass"
         :error="contentAttributes.externalError"
         @retry="emit('retry')"
+      />
+    </div>
+    <div v-if="showForwardEmail" class="context-menu-wrap">
+      <ForwardEmailPanel
+        v-if="showForwardEmail"
+        :x="forwardEmailPosition.x"
+        :y="forwardEmailPosition.y"
+        @close="showForwardEmail = false"
       />
     </div>
   </div>

@@ -68,6 +68,7 @@ export default {
     'react',
     'select',
     'toggleInstagramPreview',
+    'forwardEmail',
   ],
   setup() {
     const { getPlainText } = useMessageFormatter();
@@ -316,6 +317,10 @@ export default {
           useAlert(this.$t('CONVERSATION.CONTEXT_MENU.DOWNLOAD_AUDIO_ERROR'));
         }
       }
+    },
+    handleForwardEmail() {
+      this.$emit('forwardEmail');
+      this.handleClose();
     },
     openDeleteModal() {
       this.handleClose();
@@ -584,6 +589,15 @@ export default {
           </button>
         </div>
         <hr v-if="enabledOptions['reaction']" />
+        <MenuItem
+          v-if="enabledOptions['forwardEmail']"
+          :option="{
+            icon: 'arrow-forward',
+            label: $t('CONVERSATION.CONTEXT_MENU.FORWARD_EMAIL'),
+          }"
+          variant="icon"
+          @click.stop="handleForwardEmail"
+        />
         <MenuItem
           v-if="enabledOptions['replyTo']"
           :option="{

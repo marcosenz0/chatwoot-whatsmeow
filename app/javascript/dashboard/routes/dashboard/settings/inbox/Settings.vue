@@ -12,12 +12,13 @@ import SettingsFieldSection from 'dashboard/components-next/Settings/SettingsFie
 import SettingsAccordion from 'dashboard/components-next/Settings/SettingsAccordion.vue';
 import inboxMixin from 'shared/mixins/inboxMixin';
 import InboxHealthAPI from 'dashboard/api/inboxHealth';
+import InboxesAPI from 'dashboard/api/inboxes';
 import GreetingsEditor from 'shared/components/GreetingsEditor.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import SpinnerLoader from 'dashboard/components-next/spinner/Spinner.vue';
 import {
   getInboxIconByType,
-  getInboxIdentifier,
+  getInboxDisplayIdentifier,
   INBOX_TYPES,
 } from 'dashboard/helper/inbox';
 import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
@@ -29,17 +30,11 @@ import Widget from 'dashboard/modules/widget-preview/components/Widget.vue';
 import AccessToken from 'dashboard/routes/dashboard/settings/profile/AccessToken.vue';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import { META_RESTRICTION_STATUS_URL } from 'dashboard/constants/globals';
-import FacebookReauthorize from './facebook/Reauthorize.vue';
-import InstagramReauthorize from './channels/instagram/Reauthorize.vue';
-import TiktokReauthorize from './channels/tiktok/Reauthorize.vue';
-import DuplicateInboxBanner from './channels/instagram/DuplicateInboxBanner.vue';
-import MicrosoftReauthorize from './channels/microsoft/Reauthorize.vue';
-import GoogleReauthorize from './channels/google/Reauthorize.vue';
-import WhatsappReauthorize from './channels/whatsapp/Reauthorize.vue';
 import PreChatFormSettings from './PreChatForm/Settings.vue';
 import WeeklyAvailability from './components/WeeklyAvailability.vue';
 import ConfigurationPage from './settingsPage/ConfigurationPage.vue';
-import WhatsmeowProfilePage from './settingsPage/WhatsmeowProfilePage.vue';
+import BandwidthConfiguration from './settingsPage/BandwidthConfiguration.vue';
+import InboxReconnectionRequired from './components/InboxReconnectionRequired.vue';
 import VoiceConfigurationPage from './settingsPage/VoiceConfigurationPage.vue';
 import WhatsappCallingPage from './settingsPage/WhatsappCallingPage.vue';
 import CustomerSatisfactionPage from './settingsPage/CustomerSatisfactionPage.vue';
@@ -52,14 +47,26 @@ import WhatsappManualMigrationBanner from './components/WhatsappManualMigrationB
 import { FEATURE_FLAGS } from '../../../../featureFlags';
 import SenderNameExamplePreview from './components/SenderNameExamplePreview.vue';
 import LockToSingleConversationPreview from './components/LockToSingleConversationPreview.vue';
+import ChannelName from './components/ChannelName.vue';
+import FacebookReauthorize from './facebook/Reauthorize.vue';
+import InstagramReauthorize from './channels/instagram/Reauthorize.vue';
+import TiktokReauthorize from './channels/tiktok/Reauthorize.vue';
+import DuplicateInboxBanner from './channels/instagram/DuplicateInboxBanner.vue';
+import MicrosoftReauthorize from './channels/microsoft/Reauthorize.vue';
+import GoogleReauthorize from './channels/google/Reauthorize.vue';
+import WhatsappReauthorize from './channels/whatsapp/Reauthorize.vue';
+import WhatsmeowProfilePage from './settingsPage/WhatsmeowProfilePage.vue';
 
 export default {
   components: {
     Banner,
     BotConfiguration,
+    ChannelName,
     CollaboratorsPage,
     ConfigurationPage,
     WhatsmeowProfilePage,
+    BandwidthConfiguration,
+    InboxReconnectionRequired,
     VoiceConfigurationPage,
     WhatsappCallingPage,
     CustomerSatisfactionPage,
@@ -123,6 +130,7 @@ export default {
       isLoadingHealth: false,
       healthError: null,
       isRegisteringWebhook: false,
+      isEnablingCalling: false,
       isTransferringWhatsAppToManual: false,
       widgetBubblePosition: 'right',
       widgetBubbleType: 'standard',
@@ -171,8 +179,11 @@ export default {
     shouldShowWhatsAppConfiguration() {
       return this.isAWhatsAppCloudChannel;
     },
+    isBandwidthInbox() {
+      return this.inbox.channel_type === INBOX_TYPES.SMS;
+    },
     shouldShowTwilioHealth() {
-      return this.isATwilioChannel && this.inbox.medium === 'sms';
+      return this.isATwilioChannel;
     },
     whatsAppAPIProviderName() {
       if (this.isAWhatsAppCloudChannel) {
@@ -220,8 +231,11 @@ export default {
         ];
       }
 
+      // A Twilio SMS or voice inbox's webhooks are checked on its Health tab; Twilio WhatsApp
+      // keeps this tab for template sync
       if (
-        this.isATwilioChannel ||
+        this.isATwilioWhatsAppChannel ||
+        this.isBandwidthInbox ||
         this.isALineChannel ||
         this.isAPIInbox ||
         (this.isAnEmailChannel && !this.inbox.provider) ||
@@ -290,7 +304,7 @@ export default {
           ...visibleToAllChannelTabs,
           {
             key: 'voice-configuration',
-            name: this.$t('INBOX_MGMT.TABS.VOICE'),
+            name: this.$t('INBOX_MGMT.TABS.CALLS'),
           },
         ];
       }
@@ -340,7 +354,7 @@ export default {
       return this.inbox.name;
     },
     inboxIdentifier() {
-      return getInboxIdentifier(this.inbox);
+      return getInboxDisplayIdentifier(this.inbox);
     },
     canLocktoSingleConversation() {
       return (
@@ -512,6 +526,7 @@ export default {
               phone_number_id: form.phoneNumberId,
               business_account_id: form.wabaId,
               api_key: form.accessToken,
+              app_secret: form.appSecret,
             },
           },
         };
@@ -649,6 +664,20 @@ export default {
         );
       } finally {
         this.isRegisteringWebhook = false;
+      }
+    },
+    async enableWhatsappCalling() {
+      try {
+        this.isEnablingCalling = true;
+        await InboxesAPI.enableWhatsappCalling(this.inbox.id);
+        await this.fetchHealthData();
+      } catch (error) {
+        useAlert(
+          error.response?.data?.error ||
+            this.$t('INBOX_MGMT.EDIT.API.ERROR_MESSAGE')
+        );
+      } finally {
+        this.isEnablingCalling = false;
       }
     },
     handleFeatureFlag(e) {
@@ -796,8 +825,37 @@ export default {
     <SettingIntroBanner
       :header-image="inbox.avatarUrl"
       :header-title="inboxName"
-      :header-identifier="inboxIdentifier"
     >
+      <template #meta>
+        <ChannelName
+          :channel-type="inbox.channel_type"
+          :medium="inbox.medium"
+          :voice-enabled="inbox.voice_enabled"
+          class="shrink-0"
+        />
+        <template v-if="inboxIdentifier">
+          <span aria-hidden="true">·</span>
+          <bdi dir="auto" :title="inboxIdentifier" class="truncate">
+            {{ inboxIdentifier }}
+          </bdi>
+        </template>
+      </template>
+      <template #actions>
+        <router-link
+          :to="{
+            name: 'inbox_dashboard',
+            params: { inbox_id: currentInboxId },
+          }"
+          class="shrink-0"
+        >
+          <NextButton
+            :label="$t('INBOX_MGMT.VIEW_CONVERSATIONS')"
+            icon="i-woot-messages"
+            slate
+            sm
+          />
+        </router-link>
+      </template>
       <woot-tabs
         class="[&_ul]:p-0 top-px relative"
         :index="selectedTabIndex"
@@ -816,6 +874,18 @@ export default {
     </SettingIntroBanner>
     <section class="w-full overflow-auto py-8">
       <div class="max-w-7xl mx-auto w-full">
+        <InboxReconnectionRequired
+          v-if="isBandwidthInbox && !inbox.bandwidth_oauth_enabled"
+          :description="
+            $t('INBOX_MGMT.ADD.SMS.BANDWIDTH.OAUTH.LEGACY_DESCRIPTION')
+          "
+          :action-label="$t('INBOX_MGMT.ADD.SMS.BANDWIDTH.OAUTH.MIGRATE')"
+          class="mx-6 mb-4"
+          :class="bannerMaxWidth"
+          @reauthorize="
+            onTabChange(tabs.findIndex(tab => tab.key === 'configuration'))
+          "
+        />
         <MicrosoftReauthorize
           v-if="microsoftUnauthorized"
           :inbox="inbox"
@@ -1423,19 +1493,34 @@ export default {
           class="mx-6"
           :class="isAWebWidgetInbox ? 'max-w-7xl' : 'max-w-4xl'"
         >
-          <ConfigurationPage :inbox="inbox" />
+          <BandwidthConfiguration
+            v-if="isBandwidthInbox"
+            :key="inbox.id"
+            :inbox="inbox"
+          />
+          <ConfigurationPage v-else :inbox="inbox" />
         </div>
         <div
           v-if="selectedTabKey === 'voice-configuration'"
           class="mx-6 max-w-4xl"
         >
-          <VoiceConfigurationPage :inbox="inbox" />
+          <VoiceConfigurationPage
+            :inbox="inbox"
+            @open-business-hours="
+              onTabChange(tabs.findIndex(tab => tab.key === 'business-hours'))
+            "
+          />
         </div>
         <div
           v-if="selectedTabKey === 'calls-configuration'"
           class="mx-6 max-w-4xl"
         >
-          <WhatsappCallingPage :inbox="inbox" />
+          <WhatsappCallingPage
+            :inbox="inbox"
+            @open-business-hours="
+              onTabChange(tabs.findIndex(tab => tab.key === 'business-hours'))
+            "
+          />
         </div>
         <WhatsmeowProfilePage
           v-if="selectedTabKey === 'whatsapp-profile'"
@@ -1460,8 +1545,10 @@ export default {
             :health-error="healthError"
             :is-embedded-signup="isEmbeddedSignupWhatsApp"
             :is-registering-webhook="isRegisteringWebhook"
+            :is-enabling-calling="isEnablingCalling"
             @register-webhook="registerWebhook"
             @go-to-configuration="goToWhatsAppConfiguration"
+            @enable-calling="enableWhatsappCalling"
           />
         </div>
         <div v-if="selectedTabKey === 'twilio-health'">

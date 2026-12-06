@@ -153,7 +153,10 @@ class ReconnectService {
 
   onReconnect = () => {
     if (!this.refreshPromise) {
-      this.refreshPromise = this.handleRouteSpecificFetch()
+      this.refreshPromise = Promise.resolve(
+        this.store.dispatch('accounts/get', { silent: true })
+      )
+        .then(() => this.handleRouteSpecificFetch())
         .then(() => this.revalidateCaches())
         .then(() => {
           this.disconnectTime = null;

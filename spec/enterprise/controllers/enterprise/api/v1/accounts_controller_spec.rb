@@ -51,6 +51,35 @@ RSpec.describe 'Enterprise Billing APIs', type: :request do
     end
   end
 
+  describe 'API token access when the account enforces MFA' do
+    before do
+      skip('Skipping since MFA is not configured in this environment') unless Chatwoot.encryption_configured?
+      allow(ChatwootApp).to receive(:chatwoot_cloud?).and_return(true)
+      account.enable_features!('api_and_webhooks')
+      account.update!(enforce_mfa: true)
+    end
+
+    it 'blocks api_access_token requests from non-enrolled users' do
+      get "/enterprise/api/v1/accounts/#{account.id}/limits",
+          headers: { api_access_token: admin.access_token.token },
+          as: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body['error_code']).to eq('mfa_enrollment_required')
+    end
+
+    it 'allows enrolled users' do
+      admin.enable_two_factor!
+      admin.update!(otp_required_for_login: true)
+
+      get "/enterprise/api/v1/accounts/#{account.id}/limits",
+          headers: { api_access_token: admin.access_token.token },
+          as: :json
+
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
   describe 'POST /enterprise/api/v1/accounts/{account.id}/subscription' do
     context 'when it is an unauthenticated user' do
       it 'returns unauthorized' do
@@ -111,9 +140,7 @@ RSpec.describe 'Enterprise Billing APIs', type: :request do
           )
           shopify_admin = create(:user, account: shopify_account, role: :administrator)
           shopify_account.enable_features!('shopify_integration')
-          allow(GlobalConfigService).to receive(:load)
-            .with('ENABLE_SHOPIFY_INTEGRATION', 'false')
-            .and_return(true)
+          create(:installation_config, name: 'ENABLE_SHOPIFY_INTEGRATION', value: true)
 
           expect do
             post "/enterprise/api/v1/accounts/#{shopify_account.id}/subscription",
@@ -139,9 +166,7 @@ RSpec.describe 'Enterprise Billing APIs', type: :request do
           )
           shopify_admin = create(:user, account: shopify_account, role: :administrator)
           shopify_account.enable_features!('shopify_integration')
-          allow(GlobalConfigService).to receive(:load)
-            .with('ENABLE_SHOPIFY_INTEGRATION', 'false')
-            .and_return(true)
+          create(:installation_config, name: 'ENABLE_SHOPIFY_INTEGRATION', value: true)
 
           expect(Enterprise::Billing::CreateSessionService).not_to receive(:new)
 
@@ -549,6 +574,56 @@ RSpec.describe 'Enterprise Billing APIs', type: :request do
           expect(JSON.parse(response.body)['error']).to include('Invalid action_type')
         end
       end
+    end
+  end
+
+  describe 'GET /enterprise/api/v1/accounts/{account.id}/legal_compliance' do
+    let(:path) { "/enterprise/api/v1/accounts/#{account.id}/legal_compliance" }
+    let(:dpa_signing_url) { 'https://app.hellosign.com/s/example' }
+
+    before do
+      InstallationConfig.where(name: 'CHATWOOT_DPA_SIGNING_URL').delete_all
+      InstallationConfig.create!(name: 'CHATWOOT_DPA_SIGNING_URL', value: dpa_signing_url)
+    end
+
+    it 'returns unauthorized for unauthenticated users' do
+      get path, as: :json
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    context 'when on Chatwoot Cloud' do
+      before { allow(ChatwootApp).to receive(:chatwoot_cloud?).and_return(true) }
+
+      it 'returns the DPA signing URL to administrators' do
+        get path, headers: admin.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(response.parsed_body).to eq('dpa_signing_url' => dpa_signing_url)
+      end
+
+      it 'returns unauthorized for agents' do
+        get path, headers: agent.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:unauthorized)
+      end
+
+      it 'returns a nil DPA signing URL when none is configured' do
+        InstallationConfig.where(name: 'CHATWOOT_DPA_SIGNING_URL').delete_all
+
+        get path, headers: admin.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(response.parsed_body['dpa_signing_url']).to be_nil
+      end
+    end
+
+    it 'returns not found on self-hosted installations' do
+      allow(ChatwootApp).to receive(:chatwoot_cloud?).and_return(false)
+
+      get path, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:not_found)
     end
   end
 end

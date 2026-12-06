@@ -12,10 +12,12 @@ import ReplyBatchProgress from './components/widgets/conversation/ReplyBatchProg
 import AppLock from './components/widgets/whatsmeow/AppLock.vue';
 import NetworkNotification from './components/NetworkNotification.vue';
 import UpdateBanner from './components/app/UpdateBanner.vue';
+import ImpersonationBanner from './components/app/ImpersonationBanner.vue';
 import StatusBanner from './components/app/StatusBanner.vue';
 import PaymentPendingBanner from './components/app/PaymentPendingBanner.vue';
 import PendingEmailVerificationBanner from './components/app/PendingEmailVerificationBanner.vue';
 import LowBackupCodesBanner from './components/app/LowBackupCodesBanner.vue';
+import FeatureAnnouncement from './components-next/feature-announcement/FeatureAnnouncement.vue';
 import vueActionCable from './helper/actionCable';
 import WootSnackbarBox from './components/SnackbarContainer.vue';
 import { setColorTheme } from './helper/themeHelper';
@@ -32,12 +34,14 @@ export default {
     ReplyBatchProgress,
     AppLock,
     NetworkNotification,
+    ImpersonationBanner,
     UpdateBanner,
     StatusBanner,
     PaymentPendingBanner,
     WootSnackbarBox,
     PendingEmailVerificationBanner,
     LowBackupCodesBanner,
+    FeatureAnnouncement,
   },
   setup() {
     const router = useRouter();
@@ -147,12 +151,14 @@ export default {
     class="flex flex-col w-full h-screen min-h-0 bg-n-background"
     :dir="isRTL ? 'rtl' : 'ltr'"
   >
+    <ImpersonationBanner />
     <UpdateBanner :latest-chatwoot-version="latestChatwootVersion" />
     <StatusBanner />
     <template v-if="currentAccountId">
       <PendingEmailVerificationBanner v-if="hideOnOnboardingView" />
       <PaymentPendingBanner v-if="hideOnOnboardingView" />
       <LowBackupCodesBanner v-if="hideOnOnboardingView" />
+      <FeatureAnnouncement v-if="hideOnOnboardingView" />
     </template>
     <AppLock v-if="currentUser.id" v-model:locked="appLocked" />
     <router-view v-slot="{ Component }">

@@ -16,6 +16,7 @@ const props = defineProps({
   y: { type: Number, default: 0 },
   teleportTo: { type: String, default: 'body' },
   topLayer: { type: Boolean, default: false },
+  closeOnFocusOut: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['close', 'keydown']);
@@ -85,7 +86,7 @@ const handleClose = () => {
 const handleFocusOut = event => {
   // Keep the menu open while focus stays inside it (e.g. the label search
   // input); close it once focus leaves the menu entirely.
-  if (menuRef.value?.contains(event.relatedTarget)) {
+  if (!props.closeOnFocusOut || menuRef.value?.contains(event.relatedTarget)) {
     return;
   }
   handleClose();

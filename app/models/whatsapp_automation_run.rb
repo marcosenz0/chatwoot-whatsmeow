@@ -4,7 +4,7 @@ class WhatsappAutomationRun < ApplicationRecord
   belongs_to :contact
   belongs_to :conversation, optional: true
 
-  enum status: {
+  enum :status, {
     queued: 0,
     running: 1,
     waiting: 2,

@@ -115,3 +115,5 @@ telegram-personal-service/**/__pycache__/
 *.sqlite3
 *.sqlite3-shm
 *.sqlite3-wal
+# Cache that `rake ruby_llm:refresh_models` writes next to the model registry
+config/llm_models.json.published.json

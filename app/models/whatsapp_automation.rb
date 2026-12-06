@@ -5,7 +5,7 @@ class WhatsappAutomation < ApplicationRecord
   has_many :runs, class_name: 'WhatsappAutomationRun', dependent: :destroy_async
   has_many_attached :media_files
 
-  enum status: { draft: 0, active: 1, paused: 2 }
+  enum :status, { draft: 0, active: 1, paused: 2 }
 
   validates :name, :trigger_type, presence: true
   validates :trigger_type, inclusion: { in: %w[keyword any_message campaign_reply] }

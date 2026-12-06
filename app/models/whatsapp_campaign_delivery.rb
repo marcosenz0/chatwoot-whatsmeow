@@ -4,7 +4,7 @@ class WhatsappCampaignDelivery < ApplicationRecord
   belongs_to :contact
   belongs_to :message, optional: true
 
-  enum status: {
+  enum :status, {
     queued: 0,
     processing: 1,
     sent: 2,

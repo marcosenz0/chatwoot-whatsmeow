@@ -32,6 +32,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  disableClose: {
+    type: Boolean,
+    default: false,
+  },
   isLoading: {
     type: Boolean,
     default: false,
@@ -55,7 +59,8 @@ const props = defineProps({
   width: {
     type: String,
     default: 'lg',
-    validator: value => ['3xl', '2xl', 'xl', 'lg', 'md', 'sm'].includes(value),
+    validator: value =>
+      ['5xl', '4xl', '3xl', '2xl', 'xl', 'lg', 'md', 'sm'].includes(value),
   },
   position: {
     type: String,
@@ -74,6 +79,8 @@ const isOpen = ref(false);
 
 const maxWidthClass = computed(() => {
   const classesMap = {
+    '5xl': 'max-w-5xl',
+    '4xl': 'max-w-4xl',
     '3xl': 'max-w-3xl',
     '2xl': 'max-w-2xl',
     xl: 'max-w-xl',
@@ -103,7 +110,14 @@ const close = () => {
 };
 
 const requestClose = () => {
-  if (!props.preventClose) close();
+  if (!props.disableClose && !props.preventClose) close();
+};
+
+const handleDialogCancel = event => {
+  if (event.target !== dialogRef.value) return;
+
+  event.preventDefault();
+  requestClose();
 };
 
 // Only close if the close event originated from this dialog,
@@ -140,7 +154,7 @@ defineExpose({ open, close });
         overflowYAuto ? 'overflow-y-auto' : 'overflow-visible',
       ]"
       @close.prevent="handleDialogClose"
-      @cancel.prevent="requestClose"
+      @cancel="handleDialogCancel"
     >
       <OnClickOutside @trigger="handleClickOutside">
         <form
@@ -173,7 +187,7 @@ defineExpose({ open, close });
                 :label="cancelButtonLabel || t('DIALOG.BUTTONS.CANCEL')"
                 class="w-full"
                 type="button"
-                :disabled="preventClose"
+                :disabled="disableClose || preventClose"
                 @click="requestClose"
               />
               <Button

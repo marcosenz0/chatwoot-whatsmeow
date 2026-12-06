@@ -183,6 +183,15 @@ const inboxWithWhatsmeowStatus = (inbox, payload = {}) => {
 };
 
 export const actions = {
+  getItem: async ({ commit }, inboxId) => {
+    try {
+      const { data } = await InboxesAPI.show(inboxId);
+      commit(types.default.EDIT_INBOXES, data);
+      return data;
+    } catch (error) {
+      return throwErrorMessage(error);
+    }
+  },
   revalidate: async ({ commit }, { newKey }) => {
     try {
       const isExistingKeyValid = await InboxesAPI.validateCacheKey(newKey);
@@ -450,6 +459,7 @@ export const mutations = {
   [types.default.SET_INBOXES_ITEM]: MutationHelpers.setSingleRecord,
   [types.default.ADD_INBOXES]: MutationHelpers.create,
   [types.default.EDIT_INBOXES]: MutationHelpers.update,
+  UPDATE_WHATSMEOW_HISTORY: MutationHelpers.updateAttributes,
   [types.default.DELETE_INBOXES]: MutationHelpers.destroy,
 };
 

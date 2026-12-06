@@ -6,6 +6,7 @@ import { useMapGetter } from 'dashboard/composables/store.js';
 import MessageApi from 'dashboard/api/inbox/message.js';
 import { useRoute } from 'vue-router';
 import { MESSAGE_TYPES } from './constants.js';
+import CampaignMessage from './CampaignMessage.vue';
 import Message from './Message.vue';
 
 /**
@@ -47,6 +48,10 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  campaignHistory: {
+    type: Array,
+    default: () => [],
+  },
 });
 
 const emit = defineEmits(['retry', 'select', 'forward']);
@@ -62,10 +67,29 @@ const allMessages = computed(() =>
   })
 );
 
+const timeline = computed(() => {
+  const messages = allMessages.value.map(message => ({
+    key: `message-${message.id}`,
+    createdAt: message.createdAt,
+    message,
+  }));
+  if (!props.campaignHistory.length) return messages;
+
+  return [
+    ...messages,
+    ...props.campaignHistory.map(recipient => ({
+      key: `campaign-${recipient.id}`,
+      createdAt: recipient.sent_at,
+      recipient,
+    })),
+  ].sort((a, b) => a.createdAt - b.createdAt);
+});
+
 const imageGroups = computed(() => {
   const leaders = new Map();
   const followers = new Set();
   const isImage = message =>
+    message &&
     Number(route.query.messageId) !== message.id &&
     !message.private &&
     !message.content &&
@@ -73,17 +97,17 @@ const imageGroups = computed(() => {
     message.attachments[0].fileType === 'image' &&
     !isWhatsmeowSticker(message.attachments[0]);
 
-  for (let index = 0; index < allMessages.value.length; index += 1) {
-    const first = allMessages.value[index];
+  for (let index = 0; index < timeline.value.length; index += 1) {
+    const first = timeline.value[index].message;
     if (isImage(first)) {
       const group = [first];
-      for (let next = index + 1; next < allMessages.value.length; next += 1) {
-        const candidate = allMessages.value[next];
+      for (let next = index + 1; next < timeline.value.length; next += 1) {
+        const candidate = timeline.value[next].message;
+        if (!isImage(candidate)) break;
         const sameSender =
           (candidate.senderId ?? candidate.sender?.id) ===
           (first.senderId ?? first.sender?.id);
         if (
-          !isImage(candidate) ||
           candidate.id === props.firstUnreadId ||
           !sameSender ||
           candidate.messageType !== first.messageType ||
@@ -162,17 +186,12 @@ const fetchReplyMessage = async (messageId, conversationId) => {
 
 /**
  * Determines if a message should be grouped with the next message
- * @param {Number} index - Index of the current message
- * @param {Array} searchList - Array of messages to check
+ * @param {Object} current - Current message
+ * @param {Object} next - Next message, absent at a campaign entry or the end
  * @returns {Boolean} - Whether the message should be grouped with next
  */
-const shouldGroupWithNext = (index, searchList) => {
-  if (index === searchList.length - 1) return false;
-
-  const current = searchList[index];
-  const next = searchList[index + 1];
-
-  if (next.status === 'failed') return false;
+const shouldGroupWithNext = (current, next) => {
+  if (!next || next.status === 'failed') return false;
 
   const nextSenderId = next.senderId ?? next.sender?.id;
   const currentSenderId = current.senderId ?? current.sender?.id;
@@ -235,25 +254,28 @@ const getInReplyToMessage = parentMessage => {
 <template>
   <ul class="px-4 bg-n-surface-1">
     <slot name="beforeAll" />
-    <template v-for="(message, index) in allMessages" :key="message.id">
+    <template v-for="(entry, index) in timeline" :key="entry.key">
       <slot
-        v-if="firstUnreadId && message.id === firstUnreadId"
+        v-if="firstUnreadId && entry.message?.id === firstUnreadId"
         name="unreadBadge"
       />
+      <CampaignMessage v-if="entry.recipient" :recipient="entry.recipient" />
       <Message
-        v-if="!imageGroups.followers.has(index)"
-        v-bind="message"
+        v-else-if="!imageGroups.followers.has(index)"
+        v-bind="entry.message"
         :media-group="mediaGroupAttachments(index)"
         :is-email-inbox="isAnEmailChannel"
-        :in-reply-to="getInReplyToMessage(message)"
-        :group-with-next="shouldGroupWithNext(index, allMessages)"
+        :in-reply-to="getInReplyToMessage(entry.message)"
+        :group-with-next="
+          shouldGroupWithNext(entry.message, timeline[index + 1]?.message)
+        "
         :inbox-supports-reply-to="inboxSupportsReplyTo"
         :current-user-id="currentUserId"
         :is-selection-mode="isSelectionMode"
         :is-selected="selectedMessageIds.includes(message.id)"
         data-clarity-mask="True"
-        @retry="emit('retry', message)"
-        @select="emit('select', selectionPayload(message, index))"
+        @retry="emit('retry', entry.message)"
+        @select="emit('select', selectionPayload(entry.message, index))"
         @forward="emit('forward', $event)"
       />
     </template>

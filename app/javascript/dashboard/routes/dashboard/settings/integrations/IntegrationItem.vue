@@ -2,7 +2,6 @@
 import { computed } from 'vue';
 import { useStoreGetters } from 'dashboard/composables/store';
 import { useI18n } from 'vue-i18n';
-import { frontendURL } from 'dashboard/helper/URLHelper';
 import { useBranding } from 'shared/composables/useBranding';
 
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -47,10 +46,7 @@ const integrationStatusColor = computed(() =>
   props.enabled ? 'teal' : 'slate'
 );
 
-const actionURL = computed(() =>
-  frontendURL(`accounts/${accountId.value}/settings/integrations/${props.id}`)
-);
-
+const isSvgLogo = computed(() => props.id === 'stripe');
 const logoFile = computed(() => props.logo || `${props.id}.png`);
 const darkLogoFile = computed(() =>
   logoFile.value.replace(/(\.[^.]+)$/, '-dark$1')
@@ -65,11 +61,19 @@ const darkLogoFile = computed(() =>
       <div class="flex h-12 w-12 mb-2">
         <img
           :src="`/dashboard/images/integrations/${logoFile}`"
-          class="max-w-full rounded-md border border-n-weak shadow-sm block dark:hidden bg-n-alpha-3 dark:bg-n-alpha-2"
+          :alt="name"
+          class="rounded-md border border-n-weak shadow-sm block dark:hidden"
+          :class="
+            isSvgLogo ? 'size-12 p-1.5 bg-white' : 'max-w-full bg-n-alpha-3'
+          "
         />
         <img
           :src="`/dashboard/images/integrations/${darkLogoFile}`"
-          class="max-w-full rounded-md border border-n-weak shadow-sm hidden dark:block bg-n-alpha-3 dark:bg-n-alpha-2"
+          :alt="name"
+          class="rounded-md border border-n-weak shadow-sm hidden dark:block"
+          :class="
+            isSvgLogo ? 'size-12 p-1.5 bg-n-solid-3' : 'max-w-full bg-n-alpha-2'
+          "
         />
       </div>
       <Label

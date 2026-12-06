@@ -148,6 +148,10 @@ const generalMenuItems = computed(() => {
   return items;
 });
 
+// The editor clears hasSelection when it loses focus, and pressing the menu
+// takes focus, so the menu keeps the anchor it was opened with.
+const isAnchoredToSelection = props.hasSelection && props.isEditorMenuPopover;
+
 const menuRef = useTemplateRef('menuRef');
 const { height: menuHeight } = useElementSize(menuRef);
 const { width: windowWidth } = useWindowSize();
@@ -194,8 +198,8 @@ const handleSubMenuItemClick = (parentItem, subItem) => {
   <DropdownBody
     ref="menuRef"
     class="min-w-56 [&>ul]:gap-3 z-50 [&>ul]:px-4 [&>ul]:py-3.5"
-    :class="{ 'selection-menu': hasSelection && isEditorMenuPopover }"
-    :style="hasSelection && isEditorMenuPopover ? selectionMenuStyle : {}"
+    :class="{ 'selection-menu': isAnchoredToSelection }"
+    :style="isAnchoredToSelection ? selectionMenuStyle : {}"
   >
     <div class="mb-2 max-w-64 border-b border-n-weak pb-2">
       <p class="m-0 text-xs font-semibold text-n-slate-12">

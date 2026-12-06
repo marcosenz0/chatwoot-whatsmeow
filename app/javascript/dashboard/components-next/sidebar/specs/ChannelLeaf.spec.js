@@ -32,6 +32,11 @@ const mountChannelLeaf = props =>
       stubs: {
         ChannelIcon: true,
         Icon: true,
+        VTooltip: {
+          props: ['delay'],
+          template:
+            '<div :data-delay="delay.show"><slot /><span class="tooltip"><slot name="popper" /></span></div>',
+        },
       },
     },
   });
@@ -53,7 +58,7 @@ describe('ChannelLeaf', () => {
     ).toBe('auto');
   });
 
-  it('exposes the name and identifier from the truncating container', () => {
+  it('opens a two-line tooltip with the inbox name and identifier', () => {
     const wrapper = mountChannelLeaf({
       inbox: {
         channel_type: 'Channel::Email',
@@ -62,25 +67,27 @@ describe('ChannelLeaf', () => {
       },
     });
 
-    expect(
-      wrapper.get('[data-test-id="channel-leaf-label"]').attributes('title')
-    ).toBe('Website \u00b7 support@example.com');
-    expect(
-      wrapper.get('[data-test-id="channel-identifier"]').attributes('title')
-    ).toBeUndefined();
+    expect(wrapper.get('[data-delay]').attributes('data-delay')).toBe('400');
+    expect(wrapper.get('.tooltip span').text()).toBe('Website');
+    expect(wrapper.get('.tooltip bdi').text()).toBe('support@example.com');
   });
 
-  it('falls back to the inbox name when there is no identifier', () => {
+  it.each([
+    ['5563992645568', '+55 63 99264-5568'],
+    ['+556392645568', '+55 63 9264-5568'],
+    ['+12025550123', '+12025550123'],
+  ])('formats %s as %s in the label and tooltip', (phoneNumber, text) => {
     const wrapper = mountChannelLeaf({
       inbox: {
-        channel_type: 'Channel::Email',
-        reauthorization_required: false,
+        channel_type: 'Channel::Whatsmeow',
+        phone_number: phoneNumber,
       },
     });
 
-    expect(
-      wrapper.get('[data-test-id="channel-leaf-label"]').attributes('title')
-    ).toBe('Website');
+    expect(wrapper.get('[data-test-id="channel-identifier"]').text()).toBe(
+      text
+    );
+    expect(wrapper.get('.tooltip bdi').text()).toBe(text);
   });
 
   it('keeps the current label when the channel has no identifier', () => {
@@ -91,7 +98,10 @@ describe('ChannelLeaf', () => {
       },
     });
 
-    expect(wrapper.text()).toBe('Website');
+    expect(wrapper.get('[data-test-id="channel-leaf-label"]').text()).toBe(
+      'Website'
+    );
+    expect(wrapper.get('.tooltip').text()).toBe('Website');
     expect(wrapper.find('[data-test-id="channel-identifier"]').exists()).toBe(
       false
     );

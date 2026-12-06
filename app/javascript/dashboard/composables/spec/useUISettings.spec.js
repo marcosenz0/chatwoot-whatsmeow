@@ -13,7 +13,6 @@ const getUISettingsMock = ref({
   conversation_sidebar_items_order: DEFAULT_CONVERSATION_SIDEBAR_ITEMS_ORDER,
   contact_sidebar_items_order: DEFAULT_CONTACT_SIDEBAR_ITEMS_ORDER,
   editor_message_key: 'enter',
-  channel_email_quoted_reply_enabled: true,
 });
 
 vi.mock('dashboard/composables/store', () => ({
@@ -38,7 +37,6 @@ describe('useUISettings', () => {
         DEFAULT_CONVERSATION_SIDEBAR_ITEMS_ORDER,
       contact_sidebar_items_order: DEFAULT_CONTACT_SIDEBAR_ITEMS_ORDER,
       editor_message_key: 'enter',
-      channel_email_quoted_reply_enabled: true,
     });
   });
 
@@ -48,6 +46,11 @@ describe('useUISettings', () => {
     expect(mockDispatch).toHaveBeenCalledWith('updateUISettings', {
       uiSettings: {
         enter_to_send_enabled: true,
+        is_ct_labels_open: true,
+        conversation_sidebar_items_order:
+          DEFAULT_CONVERSATION_SIDEBAR_ITEMS_ORDER,
+        contact_sidebar_items_order: DEFAULT_CONTACT_SIDEBAR_ITEMS_ORDER,
+        editor_message_key: 'enter',
       },
     });
   });
@@ -58,6 +61,10 @@ describe('useUISettings', () => {
     expect(mockDispatch).toHaveBeenCalledWith('updateUISettings', {
       uiSettings: {
         is_ct_labels_open: false,
+        conversation_sidebar_items_order:
+          DEFAULT_CONVERSATION_SIDEBAR_ITEMS_ORDER,
+        contact_sidebar_items_order: DEFAULT_CONTACT_SIDEBAR_ITEMS_ORDER,
+        editor_message_key: 'enter',
       },
     });
   });
@@ -88,6 +95,7 @@ describe('useUISettings', () => {
     expect(mockDispatch).toHaveBeenCalledWith('updateUISettings', {
       uiSettings: {
         email_signature_enabled: true,
+        editor_message_key: 'enter',
       },
     });
   });
