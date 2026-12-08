@@ -405,6 +405,16 @@ func main() {
 
 	log.Println("Initializing Whatsmeow Go Service...")
 
+	versionContext, cancelVersionCheck := context.WithTimeout(context.Background(), 8*time.Second)
+	webVersion, versionErr := whatsmeow.GetLatestVersion(versionContext, nil)
+	cancelVersionCheck()
+	if versionErr == nil && !webVersion.IsZero() && !webVersion.LessThan(store.GetWAVersion()) {
+		store.SetWAVersion(*webVersion)
+	} else {
+		log.Println("WhatsApp Web version check unavailable; keeping the bundled version")
+	}
+	log.Printf("Using WhatsApp Web version %s", store.GetWAVersion())
+
 	// Connect to database
 	var err error
 	dbContainer, err = sqlstore.New(context.Background(), "postgres", dbURI, waLog.Stdout("Database", "DEBUG", true))
