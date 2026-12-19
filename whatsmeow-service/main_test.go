@@ -199,7 +199,7 @@ func TestResolveMessageContactHonorsDirectionalPrimaryBeforeLaterPhone(t *testin
 }
 
 func TestExtractAdContextSanitizesMetadataAndIncludesThumbnail(t *testing.T) {
-	title := " Anúncio de teste "
+	title := " AnÃºncio de teste "
 	mediaURL := "https://cdn.example.com/ad.jpg"
 	unsafeSourceURL := "javascript:alert(1)"
 	ctwaClid := "clid-123"
@@ -225,7 +225,7 @@ func TestExtractAdContextSanitizesMetadataAndIncludesThumbnail(t *testing.T) {
 	if adContext == nil {
 		t.Fatal("expected ExternalAdReply context")
 	}
-	if adContext.Title != "Anúncio de teste" || adContext.CTWAClid != ctwaClid || adContext.AdType != "ctwa" {
+	if adContext.Title != "AnÃºncio de teste" || adContext.CTWAClid != ctwaClid || adContext.AdType != "ctwa" {
 		t.Fatalf("unexpected ad metadata: %+v", adContext)
 	}
 	if adContext.MediaURL != mediaURL || adContext.SourceURL != "" {
@@ -656,5 +656,38 @@ func TestExtractPixMessageIgnoresMalformedPaymentInfo(t *testing.T) {
 
 	if pix := extractPixMessage(message); pix != nil {
 		t.Fatalf("malformed payment_info extracted as %+v; want nil", pix)
+	}
+}
+
+func TestDirectNamesAndPicturesStayWithThePeerAndDevice(t *testing.T) {
+	own := types.NewJID("11111111111", types.DefaultUserServer)
+	peer := types.NewJID("22222222222", types.DefaultUserServer)
+	lid := types.NewJID("33333333333", types.HiddenUserServer)
+	entries := map[string]types.ContactInfo{}
+	client := &whatsmeow.Client{Store: &store.Device{ID: &own,
+		Contacts: &fakeContactStore{contacts: entries}, LIDs: &fakeLIDStore{phoneJID: peer, lidJID: lid}}}
+	echo := types.MessageInfo{MessageSource: types.MessageSource{IsFromMe: true}, PushName: "Owner"}
+	if name := directContactName(client, peer, echo); name != "" {
+		t.Fatalf("echo leaked author name %q", name)
+	}
+	entries[lid.String()] = types.ContactInfo{Found: true, PushName: "Peer"}
+	if name := directContactName(client, peer, echo); name != "Peer" {
+		t.Fatal(name)
+	}
+	entries[peer.String()] = types.ContactInfo{Found: true, FullName: "Saved"}
+	if name := directContactName(client, lid, types.MessageInfo{PushName: "Public"}); name != "Saved" {
+		t.Fatal(name)
+	}
+	other := &whatsmeow.Client{Store: &store.Device{ID: &peer}}
+	if pictureKey(client, lid.String()) == pictureKey(other, lid.String()) {
+		t.Fatal("picture cache shared between devices")
+	}
+}
+
+func TestInboxStatusAudience(t *testing.T) {
+	jid := "15550001111@s.whatsapp.net"
+	contacts := []StatusContact{{JID: jid}, {JID: jid}, {JID: "222@lid"}, {JID: "123@g.us"}}
+	if got := statusAudience(contacts); len(got) != 1 || got[0].String() != jid {
+		t.Fatalf("invalid recipients: %v", got)
 	}
 }

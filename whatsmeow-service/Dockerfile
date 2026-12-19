@@ -6,6 +6,7 @@ RUN go mod download && \
     module_dir="$(go list -m -f '{{.Dir}}' github.com/polymorfa/hypermeow)" && \
     chmod -R u+w "$module_dir" && \
     patch -d "$module_dir" -p1 < patches/hypermeow-status-receipt-participant.patch && \
+    patch -d "$module_dir" -p1 < patches/hypermeow-status-audience.patch && \
     patch -d "$module_dir" -p1 < patches/hypermeow-profile-about.patch && \
     patch -d "$module_dir" -p1 < patches/hypermeow-pix-business-node.patch && \
     patch -d "$module_dir" -p1 < patches/hypermeow-native-labels.patch && \

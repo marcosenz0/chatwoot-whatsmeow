@@ -9,6 +9,7 @@ import (
 	"image/jpeg"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
@@ -269,7 +270,7 @@ func handleOwnProfilePhoto(c *gin.Context) {
 		c.JSON(502, gin.H{"error": err.Error()})
 		return
 	}
-	setCachedProfilePicture(client.Store.ID.ToNonAD().String(), photo["photo_url"].(string), 0)
+	setCachedProfilePicture(pictureKey(client, client.Store.ID.ToNonAD().String()), photo["photo_url"].(string), 0)
 	c.JSON(200, photo)
 }
 
@@ -288,5 +289,6 @@ func handleFullProfilePhoto(c *gin.Context) {
 		c.JSON(502, gin.H{"error": err.Error()})
 		return
 	}
+	setCachedProfilePicture(pictureKey(client, jidString(jid)), photo["photo_url"].(string), 4*time.Hour)
 	c.JSON(200, photo)
 }

@@ -141,7 +141,7 @@ func groupSnapshot(client *whatsmeow.Client, info *types.GroupInfo) gin.H {
 	sortGroupMembers(members)
 	return gin.H{
 		"group_jid": info.JID.ToNonAD().String(), "group_name": info.Name, "topic": info.Topic,
-		"profile_picture_url": cachedProfilePictureURL(info.JID),
+		"profile_picture_url": cachedProfilePictureURL(client, info.JID),
 		"created_at":          info.GroupCreated.Unix(), "owner_jid": info.OwnerJID.String(),
 		"members": members, "count": len(members), "self_jid": self.String(), "self_is_admin": admin,
 		"allow_member_edit": !info.IsLocked, "allow_member_send": !info.IsAnnounce,
@@ -350,7 +350,7 @@ func handleUpdateGroup(c *gin.Context) {
 	groupNameMu.Unlock()
 	if request.Photo != nil {
 		profilePictureMu.Lock()
-		delete(profilePictureCache, jid.String())
+		delete(profilePictureCache, pictureKey(client, jid.String()))
 		profilePictureMu.Unlock()
 	}
 	info, err = client.GetGroupInfo(ctx, jid)

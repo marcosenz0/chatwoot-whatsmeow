@@ -1,0 +1,49 @@
+--- a/broadcast.go
++++ b/broadcast.go
+@@ -44,12 +44,46 @@
+ 	return list, nil
+ }
+ 
++type statusAudienceKey struct{}
++
++// WithStatusAudience restricts this publication to the supplied inbox without
++// modifying the linked device's address book. Privacy rules still apply.
++func WithStatusAudience(ctx context.Context, contacts []types.JID) context.Context {
++	return context.WithValue(ctx, statusAudienceKey{}, contacts)
++}
++
++func (cli *Client) statusAudience(ctx context.Context, contacts []types.JID, privacy types.StatusPrivacy) ([]types.JID, error) {
++	listed := make(map[types.JID]bool, len(privacy.List))
++	for _, jid := range privacy.List {
++		if jid.Server == types.HiddenUserServer {
++			pn, err := cli.Store.LIDs.GetPNForLID(ctx, jid.ToNonAD())
++			if err != nil || pn.IsEmpty() {
++				return nil, errors.New("could not resolve status privacy entry")
++			}
++			jid = pn
++		}
++		listed[jid.ToNonAD()] = true
++	}
++	var result []types.JID
++	for _, jid := range contacts {
++		if privacy.Type == types.StatusPrivacyTypeContacts ||
++			(privacy.Type == types.StatusPrivacyTypeBlacklist && !listed[jid]) ||
++			(privacy.Type == types.StatusPrivacyTypeWhitelist && listed[jid]) {
++			result = append(result, jid)
++		}
++	}
++	return result, nil
++}
++
+ func (cli *Client) getStatusBroadcastRecipients(ctx context.Context) ([]types.JID, error) {
+ 	statusPrivacyOptions, err := cli.GetStatusPrivacy(ctx)
+ 	if err != nil {
+ 		return nil, fmt.Errorf("failed to get status privacy: %w", err)
+ 	}
+ 	statusPrivacy := statusPrivacyOptions[0]
++	if audience, ok := ctx.Value(statusAudienceKey{}).([]types.JID); ok {
++		return cli.statusAudience(ctx, audience, statusPrivacy)
++	}
+ 	if statusPrivacy.Type == types.StatusPrivacyTypeWhitelist {
+ 		// Whitelist mode, just return the list
+ 		return statusPrivacy.List, nil

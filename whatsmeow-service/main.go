@@ -1633,7 +1633,7 @@ func handleLookupContacts(c *gin.Context) {
 		contacts = append(contacts, lookupContactFromStore(ctx, device, jid.ToNonAD()))
 	}
 
-	c.JSON(http.StatusOK, gin.H{"contacts": contacts})
+	c.JSON(http.StatusOK, gin.H{"contacts": contacts, "account_push_name": device.PushName})
 }
 
 func lookupContactFromStore(ctx context.Context, device *store.Device, inputJID types.JID) ContactLookupResponse {
@@ -1878,14 +1878,7 @@ func handleSendStatus(c *gin.Context) {
 	log.Printf("Publishing Status on channel %s with %d synced Chatwoot contacts", c.Param("channel_id"), len(req.Contacts))
 	sendCtx, cancelSend := context.WithTimeout(context.Background(), timeout)
 	defer cancelSend()
-	if err := clearStatusContacts(sendCtx, client, req.ManagedContacts); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to clear managed Status contacts: %v", err)})
-		return
-	}
-	if err := syncStatusContacts(sendCtx, client, req.Contacts); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to sync Status contacts: %v", err)})
-		return
-	}
+	sendCtx = whatsmeow.WithStatusAudience(sendCtx, statusAudience(req.Contacts))
 	message, err := buildStatusMessage(sendCtx, client, req)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -2392,63 +2385,18 @@ func statusSendRequestExtra(messageID string, timeout time.Duration) whatsmeow.S
 	}
 }
 
-func syncStatusContacts(ctx context.Context, client *whatsmeow.Client, contacts []StatusContact) error {
-	if len(contacts) == 0 || client == nil || client.Store == nil || client.Store.Contacts == nil {
-		return nil
-	}
-
-	entries := make([]store.ContactEntry, 0, len(contacts))
-	seen := make(map[string]struct{}, len(contacts))
+func statusAudience(contacts []StatusContact) []types.JID {
+	seen := make(map[types.JID]bool, len(contacts))
+	var audience []types.JID
 	for _, contact := range contacts {
 		jid, ok := parseJID(contact.JID)
-		if !ok || !isPhoneJID(jid) {
-			continue
-		}
 		jid = jid.ToNonAD()
-		key := jid.String()
-		if _, exists := seen[key]; exists {
-			continue
+		if ok && isPhoneJID(jid) && !seen[jid] {
+			seen[jid] = true
+			audience = append(audience, jid)
 		}
-		seen[key] = struct{}{}
-
-		name := strings.TrimSpace(contact.Name)
-		if name == "" {
-			name = phoneNumberFromJID(jid)
-		}
-		firstName := strings.Fields(name)
-		first := name
-		if len(firstName) > 0 {
-			first = firstName[0]
-		}
-		entries = append(entries, store.ContactEntry{JID: jid, FirstName: first, FullName: name})
 	}
-
-	if len(entries) == 0 {
-		return nil
-	}
-	return client.Store.Contacts.PutAllContactNames(ctx, entries)
-}
-
-func clearStatusContacts(ctx context.Context, client *whatsmeow.Client, contacts []StatusContact) error {
-	if len(contacts) == 0 || client == nil || client.Store == nil || client.Store.Contacts == nil {
-		return nil
-	}
-
-	entries := make([]store.ContactEntry, 0, len(contacts))
-	seen := make(map[string]struct{}, len(contacts))
-	for _, contact := range contacts {
-		jid, ok := parseJID(contact.JID)
-		if !ok || !isPhoneJID(jid) {
-			continue
-		}
-		jid = jid.ToNonAD()
-		if _, exists := seen[jid.String()]; exists {
-			continue
-		}
-		seen[jid.String()] = struct{}{}
-		entries = append(entries, store.ContactEntry{JID: jid})
-	}
-	return client.Store.Contacts.PutAllContactNames(ctx, entries)
+	return audience
 }
 
 func syncChatwootContacts(ctx context.Context, client *whatsmeow.Client, contacts []StatusContact) (int, int, error) {
@@ -3660,6 +3608,23 @@ func processEventForInbox(channelID string, accountID string, client *whatsmeow.
 	case *events.Connected:
 		refreshPresenceForChannel(channelID, client)
 
+	case *events.Contact:
+		if !v.FromFullSync {
+			notifyContactChange(channelID, accountID, client, v.JID, "name")
+		}
+	case *events.LIDContact:
+		if !v.FromFullSync {
+			notifyContactChange(channelID, accountID, client, v.JID, "name")
+		}
+	case *events.PushName:
+		if v.Message != nil && !v.Message.IsFromMe {
+			notifyContactChange(channelID, accountID, client, v.JID, "name")
+		}
+	case *events.BusinessName:
+		notifyContactChange(channelID, accountID, client, v.JID, "name")
+	case *events.Picture:
+		notifyContactChange(channelID, accountID, client, v.JID, "picture")
+
 	case *events.CallOffer:
 		settings, err := getChannelSettings(channelID)
 		if err == nil && settings.RejectCalls {
@@ -3697,6 +3662,31 @@ func processEventForInbox(channelID string, accountID string, client *whatsmeow.
 	case *events.HistorySync:
 		processHistorySyncForInbox(channelID, accountID, client, v)
 	}
+}
+
+func notifyContactChange(channelID, accountID string, client *whatsmeow.Client, jid types.JID, field string) {
+	if jid.IsEmpty() || isCurrentClientJID(client, jid) {
+		return
+	}
+	aliases := []string{jidString(jid)}
+	if !isGroupJID(jid) {
+		identity := resolveIdentityFromStore(client.Store.LIDs, jid)
+		for _, alias := range []string{identity.PhoneJID, identity.LIDJID} {
+			if alias != "" && alias != aliases[0] {
+				aliases = append(aliases, alias)
+			}
+		}
+	}
+	if field == "picture" {
+		profilePictureMu.Lock()
+		for _, alias := range aliases {
+			delete(profilePictureCache, pictureKey(client, alias))
+		}
+		profilePictureMu.Unlock()
+	}
+	sendWebhookNotification(accountID, channelID, map[string]interface{}{
+		"event": "contact_changed", "jids": aliases, "field": field,
+	})
 }
 
 func processChatReadForInbox(channelID string, accountID string, client *whatsmeow.Client, event *events.MarkChatAsRead) {
@@ -4262,11 +4252,11 @@ func processMessageForInbox(channelID string, accountID string, client *whatsmeo
 		}
 	}
 
-	senderName := getContactDisplayName(client, contactJID, messageEvent.Info.PushName)
+	senderName := directContactName(client, contactJID, messageEvent.Info)
 	if isSelfChat {
 		senderName = "Mensagens para mim"
 	}
-	if isGroup && groupName != "" {
+	if isGroup {
 		senderName = groupName
 	}
 
@@ -4276,7 +4266,7 @@ func processMessageForInbox(channelID string, accountID string, client *whatsmeo
 		"sender_alt":          jidString(messageEvent.Info.SenderAlt),
 		"sender_name":         senderName,
 		"sender_phone":        contact.PhoneNumber,
-		"profile_picture_url": getProfilePictureURL(client, contactJID),
+		"profile_picture_url": cachedProfilePictureURL(client, contactJID),
 		"chat":                jidString(messageEvent.Info.Chat),
 		"chat_phone":          phoneNumberFromJID(messageEvent.Info.Chat),
 		"recipient_alt":       jidString(messageEvent.Info.RecipientAlt),
@@ -6008,7 +5998,7 @@ func resolveGroupParticipant(client *whatsmeow.Client, groupJID types.JID, pushN
 		LIDJID:            fallbackLIDJID,
 		Name:              firstFriendlyDisplayName(getContactDisplayName(client, fallbackJID, pushName), phoneNumberFromJID(fallbackJID), jidString(fallbackJID)),
 		PhoneNumber:       phoneNumberFromJID(fallbackJID),
-		ProfilePictureURL: getProfilePictureURL(client, fallbackJID),
+		ProfilePictureURL: cachedProfilePictureURL(client, fallbackJID),
 	}
 
 	if groupJID.IsEmpty() || client == nil {
@@ -6037,10 +6027,7 @@ func resolveGroupParticipant(client *whatsmeow.Client, groupJID types.JID, pushN
 		resolved.LIDJID = firstLIDJID(participant.LID, participant.JID, fallbackLIDJID)
 		resolved.Name = firstFriendlyDisplayName(member.Name, pushName, member.PhoneNumber, jidString(memberJID))
 		resolved.PhoneNumber = member.PhoneNumber
-		resolved.ProfilePictureURL = cachedProfilePictureURL(profileJID)
-		if resolved.ProfilePictureURL == "" {
-			resolved.ProfilePictureURL = getProfilePictureURL(client, profileJID)
-		}
+		resolved.ProfilePictureURL = cachedProfilePictureURL(client, profileJID)
 		return resolved
 	}
 
@@ -6155,7 +6142,7 @@ func buildGroupMemberResponse(client *whatsmeow.Client, participant types.GroupP
 	if isPhoneJID(phoneJID) {
 		profileJID = phoneJID
 	}
-	profilePictureURL := cachedProfilePictureURL(profileJID)
+	profilePictureURL := cachedProfilePictureURL(client, profileJID)
 	if profilePictureURL == "" && fetchProfilePicture {
 		profilePictureURL = getProfilePictureURL(client, profileJID)
 	}
@@ -6185,7 +6172,7 @@ func buildGroupMemberResponse(client *whatsmeow.Client, participant types.GroupP
 func buildGroupResponse(client *whatsmeow.Client, group *types.GroupInfo, fetchProfilePicture bool) GroupResponse {
 	groupJID := group.JID.ToNonAD()
 	name := firstNonBlank(group.Name, groupJID.String())
-	profilePictureURL := cachedProfilePictureURL(groupJID)
+	profilePictureURL := cachedProfilePictureURL(client, groupJID)
 	if profilePictureURL == "" && fetchProfilePicture {
 		profilePictureURL = getProfilePictureURL(client, groupJID)
 	}
@@ -6226,7 +6213,7 @@ func groupInviteResponse(client *whatsmeow.Client, group *types.GroupInfo, code 
 
 	groupJID := group.JID.ToNonAD()
 	name := firstNonBlank(group.Name, groupJID.String())
-	profilePictureURL := cachedProfilePictureURL(groupJID)
+	profilePictureURL := cachedProfilePictureURL(client, groupJID)
 	if profilePictureURL == "" {
 		profilePictureURL = getGroupInviteProfilePictureURL(client, groupJID, code)
 	}
@@ -6308,6 +6295,18 @@ func isTechnicalJIDString(value string) bool {
 		strings.Contains(value, "@newsletter")
 }
 
+// PushName belongs to the author, never to the recipient of a linked-device echo.
+func directContactName(client *whatsmeow.Client, jid types.JID, info types.MessageInfo) string {
+	if info.IsGroup || !isPhoneJID(jid) && jid.Server != types.HiddenUserServer {
+		return ""
+	}
+	contact := lookupContactFromStore(context.Background(), client.Store, jid)
+	if info.IsFromMe {
+		return contact.DisplayName
+	}
+	return firstFriendlyDisplayName(contact.FullName, contact.FirstName, contact.BusinessName, info.PushName, contact.PushName)
+}
+
 func getContactDisplayName(client *whatsmeow.Client, jid types.JID, fallback string) string {
 	fallback = strings.TrimSpace(fallback)
 	if name, ok := getSavedContactDisplayName(client, jid); ok {
@@ -6374,12 +6373,14 @@ func getProfilePictureURLWithRefresh(client *whatsmeow.Client, jid types.JID, fo
 		return ""
 	}
 
-	cacheKey := jidString(jid)
-	if cachedURL, ok := getCachedProfilePicture(jid); ok && !forceRefresh {
+	cacheKey := pictureKey(client, jidString(jid))
+	if cachedURL, ok := getCachedProfilePicture(client, jid); ok && !forceRefresh {
 		return cachedURL
 	}
 
-	info, err := client.GetProfilePictureInfo(context.Background(), jid.ToNonAD(), nil)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	info, err := client.GetProfilePictureInfo(ctx, jid.ToNonAD(), nil)
 	if err != nil {
 		log.Printf("Failed to fetch profile picture for %s: %v", cacheKey, err)
 		setCachedProfilePicture(cacheKey, "", 30*time.Minute)
@@ -6390,7 +6391,7 @@ func getProfilePictureURLWithRefresh(client *whatsmeow.Client, jid types.JID, fo
 		return ""
 	}
 
-	setCachedProfilePicture(cacheKey, info.URL, 24*time.Hour)
+	setCachedProfilePicture(cacheKey, info.URL, 4*time.Hour)
 	return info.URL
 }
 
@@ -6399,7 +6400,7 @@ func getGroupInviteProfilePictureURL(client *whatsmeow.Client, jid types.JID, co
 		return ""
 	}
 
-	cacheKey := jidString(jid)
+	cacheKey := pictureKey(client, jidString(jid))
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
@@ -6414,21 +6415,26 @@ func getGroupInviteProfilePictureURL(client *whatsmeow.Client, jid types.JID, co
 		return ""
 	}
 
-	setCachedProfilePicture(cacheKey, info.URL, 24*time.Hour)
+	setCachedProfilePicture(cacheKey, info.URL, 4*time.Hour)
 	return info.URL
 }
 
-func cachedProfilePictureURL(jid types.JID) string {
-	cachedURL, _ := getCachedProfilePicture(jid)
+func pictureKey(client *whatsmeow.Client, jid string) string {
+	own, _ := currentClientJID(client)
+	return jidString(own) + "/" + jid
+}
+
+func cachedProfilePictureURL(client *whatsmeow.Client, jid types.JID) string {
+	cachedURL, _ := getCachedProfilePicture(client, jid)
 	return cachedURL
 }
 
-func getCachedProfilePicture(jid types.JID) (string, bool) {
+func getCachedProfilePicture(client *whatsmeow.Client, jid types.JID) (string, bool) {
 	if jid.IsEmpty() {
 		return "", false
 	}
 
-	cacheKey := jidString(jid)
+	cacheKey := pictureKey(client, jidString(jid))
 	profilePictureMu.RLock()
 	cached, ok := profilePictureCache[cacheKey]
 	profilePictureMu.RUnlock()
