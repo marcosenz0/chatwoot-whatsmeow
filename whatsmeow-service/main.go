@@ -482,6 +482,7 @@ func main() {
 	r.DELETE("/sessions/:channel_id/profile/photo", internalTokenMiddleware(), handleOwnProfilePhoto)
 	r.GET("/sessions/:channel_id/check_number", handleCheckNumber)
 	r.POST("/sessions/:channel_id/identities/resolve", internalTokenMiddleware(), handleResolveIdentities)
+	r.POST("/sessions/:channel_id/contacts/refresh", internalTokenMiddleware(), handleRefreshAddressBook)
 	r.POST("/sessions/:channel_id/contacts/lookup", internalTokenMiddleware(), handleLookupContacts)
 	r.POST("/sessions/:channel_id/contacts/sync", internalTokenMiddleware(), handleSyncContacts)
 	r.POST("/sessions/:channel_id/statuses", internalTokenMiddleware(), handleSendStatus)
@@ -1606,6 +1607,24 @@ func handleResolveIdentities(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"identities": identities})
+}
+
+// Recover names cleared by the legacy Status audience cleanup. This is an
+// explicit pull from the linked device, never part of ordinary contact lookup.
+func handleRefreshAddressBook(c *gin.Context) {
+	client, ok := clientForChannel(c.Param("channel_id"))
+	if !ok {
+		c.JSON(http.StatusConflict, gin.H{"error": "WhatsApp session is not connected"})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Minute)
+	defer cancel()
+	if err := client.FetchAppState(ctx, appstate.WAPatchCriticalUnblockLow, true, false); err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "Could not refresh the WhatsApp address book"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "synchronized"})
 }
 
 func handleLookupContacts(c *gin.Context) {
@@ -3572,7 +3591,19 @@ func eventHandler(client *whatsmeow.Client, evt interface{}) {
 	}
 	phone := client.Store.ID.User
 
-	switch evt.(type) {
+	// The library already applied the snapshot. Avoid a database lookup and
+	// one webhook per item. Rails reconciles the resulting store in batches.
+	switch v := evt.(type) {
+	case *events.AppState:
+		return
+	case *events.Contact:
+		if v.FromFullSync {
+			return
+		}
+	case *events.LIDContact:
+		if v.FromFullSync {
+			return
+		}
 	case *events.Connected:
 		log.Printf("Client %s connected. Updating statuses to connected.", phone)
 		reconnectMu.Lock()
@@ -3609,13 +3640,9 @@ func processEventForInbox(channelID string, accountID string, client *whatsmeow.
 		refreshPresenceForChannel(channelID, client)
 
 	case *events.Contact:
-		if !v.FromFullSync {
-			notifyContactChange(channelID, accountID, client, v.JID, "name")
-		}
+		notifyContactChange(channelID, accountID, client, v.JID, "name")
 	case *events.LIDContact:
-		if !v.FromFullSync {
-			notifyContactChange(channelID, accountID, client, v.JID, "name")
-		}
+		notifyContactChange(channelID, accountID, client, v.JID, "name")
 	case *events.PushName:
 		if v.Message != nil && !v.Message.IsFromMe {
 			notifyContactChange(channelID, accountID, client, v.JID, "name", v.OldPushName)

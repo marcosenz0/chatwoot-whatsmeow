@@ -3,10 +3,13 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/polymorfa/hypermeow"
 	"github.com/polymorfa/hypermeow/binary/proto"
 	"github.com/polymorfa/hypermeow/store"
@@ -14,6 +17,21 @@ import (
 	"github.com/polymorfa/hypermeow/types/events"
 	goproto "google.golang.org/protobuf/proto"
 )
+
+func TestRefreshAddressBookRequiresAuthenticationAndConnectedDevice(t *testing.T) {
+	t.Setenv("WHATSMEOW_SHARED_SECRET", "test-only")
+	r := gin.New()
+	r.POST("/sessions/:channel_id/contacts/refresh", internalTokenMiddleware(), handleRefreshAddressBook)
+	for token, want := range map[string]int{"": http.StatusUnauthorized, "test-only": http.StatusConflict} {
+		req := httptest.NewRequest(http.MethodPost, "/sessions/missing/contacts/refresh", nil)
+		req.Header.Set("X-Whatsmeow-Internal-Token", token)
+		out := httptest.NewRecorder()
+		r.ServeHTTP(out, req)
+		if out.Code != want {
+			t.Fatalf("expected %d, got %d", want, out.Code)
+		}
+	}
+}
 
 type fakeContactStore struct {
 	contacts map[string]types.ContactInfo
