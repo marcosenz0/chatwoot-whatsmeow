@@ -6,12 +6,11 @@ RSpec.describe Whatsmeow::RecoverStatusPublicationsJob, type: :job do
   let(:second_channel) { create(:channel_whatsmeow, account: account, phone_number: '+5563999992002') }
   let(:publication_id) { SecureRandom.uuid }
 
-  before { clear_enqueued_jobs }
-
   it 'leases and enqueues the earliest queued delivery' do
     first_status = create_status(inbox: first_channel.inbox, position: 0, state: :queued)
     second_status = create_status(inbox: second_channel.inbox, position: 1, state: :queued)
 
+    clear_enqueued_jobs
     described_class.perform_now
 
     expect(Whatsmeow::PublishStatusJob).to have_been_enqueued.with(first_status.id)
@@ -25,6 +24,7 @@ RSpec.describe Whatsmeow::RecoverStatusPublicationsJob, type: :job do
     create_status(inbox: first_channel.inbox, position: 0, state: :processing)
     create_status(inbox: second_channel.inbox, position: 1, state: :queued)
 
+    clear_enqueued_jobs
     described_class.perform_now
 
     expect(enqueued_jobs).to be_empty
@@ -35,6 +35,7 @@ RSpec.describe Whatsmeow::RecoverStatusPublicationsJob, type: :job do
     second_status = create_status(inbox: second_channel.inbox, position: 1, state: :queued)
     stale_status.update!(updated_at: (described_class::STALE_AFTER + 1.minute).ago)
 
+    clear_enqueued_jobs
     described_class.perform_now
 
     expect(stale_status.reload).to be_publication_queued
