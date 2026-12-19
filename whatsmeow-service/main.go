@@ -405,6 +405,16 @@ func main() {
 
 	log.Println("Initializing Whatsmeow Go Service...")
 
+	versionContext, cancelVersionCheck := context.WithTimeout(context.Background(), 8*time.Second)
+	webVersion, versionErr := whatsmeow.GetLatestVersion(versionContext, nil)
+	cancelVersionCheck()
+	if versionErr == nil && !webVersion.IsZero() && !webVersion.LessThan(store.GetWAVersion()) {
+		store.SetWAVersion(*webVersion)
+	} else {
+		log.Println("WhatsApp Web version check unavailable; keeping the bundled version")
+	}
+	log.Printf("Using WhatsApp Web version %s", store.GetWAVersion())
+
 	// Connect to database
 	var err error
 	dbContainer, err = sqlstore.New(context.Background(), "postgres", dbURI, waLog.Stdout("Database", "DEBUG", true))
@@ -417,6 +427,9 @@ func main() {
 	}
 	statusLookupDB.SetMaxOpenConns(5)
 	statusLookupDB.SetMaxIdleConns(2)
+	if err = initializeNativePaidReceipts(context.Background(), statusLookupDB); err != nil {
+		log.Fatal("Failed to initialize native paid receipts; refusing unsafe replay protection")
+	}
 
 	configureHistorySync()
 	startHistoryWorker()
@@ -443,6 +456,11 @@ func main() {
 	r.GET("/sessions/:channel_id/qr", internalTokenMiddleware(), handleGetQR)
 	r.GET("/sessions/:channel_id/status", handleGetStatus)
 	r.GET("/sessions/:channel_id/groups", internalTokenMiddleware(), handleGetGroups)
+	r.GET("/sessions/:channel_id/native-labels", internalTokenMiddleware(), handleReadNativeLabels)
+	r.POST("/sessions/:channel_id/native-labels/identity", internalTokenMiddleware(), handleNativePaidIdentity)
+	r.POST("/sessions/:channel_id/native-labels/paid", internalTokenMiddleware(), handleApplyNativePaidLabel)
+	r.POST("/sessions/:channel_id/native-labels/paid-test", internalTokenMiddleware(), handleTestNativePaidLabel)
+	r.POST("/sessions/:channel_id/native-labels/check", internalTokenMiddleware(), handleCheckNativePaidLabel)
 	r.GET("/sessions/:channel_id/group_invite", internalTokenMiddleware(), handleGetGroupInvite)
 	r.POST("/sessions/:channel_id/group_invite", internalTokenMiddleware(), handleJoinGroupInvite)
 	r.GET("/sessions/:channel_id/group_members", internalTokenMiddleware(), handleGetGroupMembers)
