@@ -115,14 +115,6 @@ class Whatsmeow::SessionClient
     )
   end
 
-  def sync_contacts(contacts)
-    request(
-      :post,
-      "/sessions/#{@inbox.id}/contacts/sync",
-      body: { contacts: contacts }
-    )
-  end
-
   def lookup_contacts(jids) = request(:post, "/sessions/#{@inbox.id}/contacts/lookup", body: { jids: jids })
 
   def publish_status(payload)

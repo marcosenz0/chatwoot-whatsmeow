@@ -1,6 +1,7 @@
 class Webhooks::WhatsmeowController < ActionController::API
   EVENT_HANDLERS = {
     'message' => :process_message,
+    'contact_changed' => :process_contact_change,
     'status' => :process_status,
     'status_published' => :process_status_published,
     'status_view' => :process_status_view,
@@ -114,12 +115,25 @@ class Webhooks::WhatsmeowController < ActionController::API
 
   def process_paired
     channel.update!(status: 'connected')
-    Whatsmeow::StatusContactCleanupJob.perform_later(inbox.id)
+    Whatsmeow::ContactProfileSyncJob.perform_later(inbox.id)
     Rails.logger.info("Whatsmeow Channel #{channel.id} paired successfully!")
   end
 
+  def process_contact_change
+    ids = Array(params[:jids]).compact_blank
+    return if ids.empty?
+
+    if params[:field] == 'picture'
+      inbox.contact_inboxes.where(source_id: ids).distinct.pluck(:contact_id).each do |contact_id|
+        Whatsmeow::ProfilePictureSyncJob.perform_later(contact_id, inbox.id, nil, force: true)
+      end
+    else
+      Whatsmeow::ContactProfileSyncJob.perform_later(inbox.id, ids, params[:previous_name])
+    end
+  end
+
   def process_call
-    Whatsmeow::CallEventService.new(inbox: inbox, params: params.to_unsafe_hash).perform
+    inbox.with_lock { Whatsmeow::CallEventService.new(inbox: inbox, params: params.to_unsafe_hash).perform }
   end
 
   def delete_status

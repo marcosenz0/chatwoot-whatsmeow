@@ -3,6 +3,7 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
 
   def index
     @messages = message_finder.perform
+    refresh_whatsmeow_profile if params[:after].blank?
   end
 
   def create
@@ -125,6 +126,21 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
 
   def message
     @message ||= @conversation.messages.find(permitted_params[:id])
+  end
+
+  def refresh_whatsmeow_profile
+    inbox = @conversation.inbox
+    return unless inbox.channel_type == 'Channel::Whatsmeow' && inbox.channel.status == 'connected'
+
+    contact_id = @conversation.contact_id
+    key = "whatsmeow:profile:#{inbox.id}:#{contact_id}"
+    return unless ::Redis::Alfred.set(key, '1', nx: true, ex: 2.minutes.to_i)
+
+    source = @conversation.contact_inbox&.source_id
+    return if source.blank?
+
+    Whatsmeow::ContactProfileSyncJob.perform_later(inbox.id, [source])
+    Whatsmeow::ProfilePictureSyncJob.perform_later(contact_id, inbox.id, source)
   end
 
   def message_finder

@@ -38,7 +38,13 @@ class Whatsmeow::CallEventService
   end
 
   def connect_call(call)
-    return if call.ended_at
+    if call.ended_at
+      return if call.connected_at || connected_time > call.ended_at
+
+      call.connected_at = connected_time
+      call.status = 'completed'
+      return
+    end
 
     call.status = 'connected'
     call.connected_at ||= connected_time
@@ -58,7 +64,7 @@ class Whatsmeow::CallEventService
   end
 
   def connected_time
-    Time.zone.at(params.fetch('connected_at').to_i)
+    params['connected_at'].present? ? Time.zone.at(params['connected_at'].to_i) : event_time
   end
 
   def attach_contact(call)

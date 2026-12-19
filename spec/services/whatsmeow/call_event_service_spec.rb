@@ -75,4 +75,17 @@ RSpec.describe Whatsmeow::CallEventService do
     expect(message.historical?).to be(true)
     expect(message.content).to eq('Ligação de vídeo')
   end
+
+  it 'stops showing stale rings and reconciles a late connection without a duplicate call' do
+    conversation
+    described_class.new(inbox: inbox, params: base_params.merge('event' => 'call_started')).perform
+    call = WhatsmeowCall.find_by!(source_id: 'test-call-1')
+    expect(call.display_status).to eq('failed')
+    expect(call.ended_at).to be_nil
+    described_class.new(inbox: inbox, params: base_params.merge('event' => 'call_ended', 'timestamp' => 1_780_000_015)).perform
+    described_class.new(inbox: inbox, params: base_params.merge('event' => 'call_connected', 'timestamp' => 1_780_000_010)).perform
+    expect(call.reload.status).to eq('completed')
+    expect(call.duration_seconds).to eq(5)
+    expect(conversation.messages.voice_calls.count).to eq(1)
+  end
 end

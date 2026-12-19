@@ -110,6 +110,7 @@ export const mutations = {
   },
   [types.EMPTY_ALL_CONVERSATION](_state) {
     _state.allConversations = [];
+    _state.syncConversationsMessages = {};
     _state.selectedChatId = null;
   },
   [types.SET_ALL_MESSAGES_LOADED](_state, conversationId) {
@@ -154,6 +155,14 @@ export const mutations = {
     const chat = getConversationById(_state)(conversationId);
     if (chat) {
       chat.dataFetched = true;
+      if (_state.syncConversationsMessages) {
+        _state.syncConversationsMessages[conversationId] =
+          chat.messages?.reduce(
+            (id, message) =>
+              Number.isInteger(message.id) ? Math.max(id, message.id) : id,
+            0
+          );
+      }
     }
   },
 

@@ -3618,10 +3618,10 @@ func processEventForInbox(channelID string, accountID string, client *whatsmeow.
 		}
 	case *events.PushName:
 		if v.Message != nil && !v.Message.IsFromMe {
-			notifyContactChange(channelID, accountID, client, v.JID, "name")
+			notifyContactChange(channelID, accountID, client, v.JID, "name", v.OldPushName)
 		}
 	case *events.BusinessName:
-		notifyContactChange(channelID, accountID, client, v.JID, "name")
+		notifyContactChange(channelID, accountID, client, v.JID, "name", v.OldBusinessName)
 	case *events.Picture:
 		notifyContactChange(channelID, accountID, client, v.JID, "picture")
 
@@ -3664,7 +3664,7 @@ func processEventForInbox(channelID string, accountID string, client *whatsmeow.
 	}
 }
 
-func notifyContactChange(channelID, accountID string, client *whatsmeow.Client, jid types.JID, field string) {
+func notifyContactChange(channelID, accountID string, client *whatsmeow.Client, jid types.JID, field string, previous ...string) {
 	if jid.IsEmpty() || isCurrentClientJID(client, jid) {
 		return
 	}
@@ -3685,7 +3685,7 @@ func notifyContactChange(channelID, accountID string, client *whatsmeow.Client, 
 		profilePictureMu.Unlock()
 	}
 	sendWebhookNotification(accountID, channelID, map[string]interface{}{
-		"event": "contact_changed", "jids": aliases, "field": field,
+		"event": "contact_changed", "jids": aliases, "field": field, "previous_name": firstNonBlank(previous...),
 	})
 }
 

@@ -56,8 +56,7 @@ class Whatsmeow::StatusPublisher
       background_argb: status.metadata['background_argb'],
       text_argb: status.metadata['text_argb'],
       font: status.metadata['font_value'],
-      contacts: audience_contacts,
-      managed_contacts: managed_contacts
+      contacts: audience_contacts
     }
     payload[:attachment] = attachment_payload if status.media.attached?
     payload
@@ -123,7 +122,7 @@ class Whatsmeow::StatusPublisher
         jid = audience_jid(contact_inbox)
         next if jid.blank?
 
-        { jid: jid, name: contact_inbox.contact.name.presence || contact_inbox.source_id }
+        { jid: jid }
       end
     end
     contacts.uniq { |contact| contact[:jid] }
@@ -137,15 +136,6 @@ class Whatsmeow::StatusPublisher
     return if phone.blank? || !phone.match?(/\A[1-9]\d{5,14}\z/)
 
     "#{phone}@s.whatsapp.net"
-  end
-
-  def managed_contacts
-    account.contacts.where.not(phone_number: [nil, '']).pluck(:phone_number).filter_map do |phone_number|
-      phone = phone_number.to_s.delete('^0-9')
-      next unless phone.match?(/\A[1-9]\d{5,14}\z/)
-
-      { jid: "#{phone}@s.whatsapp.net" }
-    end
   end
 
   def own_jid(inbox)

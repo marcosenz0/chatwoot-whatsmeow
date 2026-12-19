@@ -7,6 +7,7 @@ import {
   ref,
   watch,
 } from 'vue';
+import { useEventListener } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
@@ -629,9 +630,19 @@ watch(selectedInboxId, inboxId => {
   startPolling();
 });
 
+const refreshVisibleStatuses = () => {
+  if (!isViewerOpen.value && document.visibilityState === 'visible') {
+    fetchStatuses({ silent: true });
+  }
+};
+useEventListener(document, 'visibilitychange', refreshVisibleStatuses);
+useEventListener(window, 'online', refreshVisibleStatuses);
 watch(isViewerOpen, isOpen => {
   if (isOpen) stopPolling();
-  else startPolling();
+  else {
+    refreshVisibleStatuses();
+    startPolling();
+  }
 });
 
 watch(hasActivePublication, startPolling);

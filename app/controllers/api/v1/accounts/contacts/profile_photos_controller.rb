@@ -8,10 +8,13 @@ class Api::V1::Accounts::Contacts::ProfilePhotosController < Api::V1::Accounts::
     authorize inbox, :show? if inbox
 
     if inbox&.channel_type == 'Channel::Whatsmeow'
-      source_id = contact.contact_inboxes.find_by(inbox: inbox)&.source_id
-      raise ActiveRecord::RecordNotFound if source_id.blank?
+      sources = contact.contact_inboxes.where(inbox: inbox).pluck(:source_id)
+      raise ActiveRecord::RecordNotFound if sources.empty?
 
-      render json: Whatsmeow::SessionClient.new(inbox: inbox).full_profile_photo(source_id)
+      source = sources.find { |jid| jid.end_with?('@s.whatsapp.net') } || sources.first
+      photo = Whatsmeow::SessionClient.new(inbox: inbox).full_profile_photo(source)
+      Whatsmeow::ProfilePictureSyncJob.perform_later(contact.id, inbox.id, source, force: true, photo: photo)
+      render json: photo
     else
       url = contact.avatar.attached? ? url_for(contact.avatar) : ''
       render json: { photo_url: url, photo_status: url.present? ? 'available' : 'none' }

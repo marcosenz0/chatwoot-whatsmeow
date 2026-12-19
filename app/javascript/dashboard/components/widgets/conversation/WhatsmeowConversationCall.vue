@@ -11,7 +11,7 @@ import {
 } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import { useResizeObserver } from '@vueuse/core';
+import { useEventListener, useResizeObserver } from '@vueuse/core';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { useAlert } from 'dashboard/composables';
@@ -78,6 +78,8 @@ let socket;
 let socketConversationId;
 let openingSocket;
 let reconnectTimer;
+let scheduleReconnect;
+let disposed = false;
 let audioContext;
 let microphone;
 let microphoneSource;
@@ -668,6 +670,7 @@ const onSocketMessage = event => {
     return;
   }
   const update = JSON.parse(event.data);
+  if (callId && update.call_id && callId !== update.call_id) return;
   if (update.event === 'participants') {
     participants.value = update.participants || [];
     return;
@@ -739,6 +742,7 @@ const ensureSocket = async () => {
   socketConversationId = conversationId;
   const promise = (async () => {
     const { data } = await whatsmeowCalls.createSession(conversationId);
+    if (disposed || socketConversationId !== conversationId) return;
     if (props.chat.id === conversationId || isInCall.value) {
       const url = data.url.replace(/^http/, 'ws');
       socket?.close();
@@ -748,24 +752,18 @@ const ensureSocket = async () => {
       ]);
       socket = connection;
       connection.binaryType = 'arraybuffer';
-      connection.onmessage = onSocketMessage;
+      connection.onmessage = event => {
+        if (socket === connection) onSocketMessage(event);
+      };
       connection.onclose = () => {
         if (socket === connection) {
-          const hadCall = isInCall.value;
+          const hadCall = isInCall.value || state.value === 'incoming';
           socket = null;
           if (hadCall) {
             mediaError.value = t('CONVERSATION.WHATSMEOW_CALL.CONNECTION_LOST');
             finishCall('connection_lost');
           }
-          if (
-            !hadCall &&
-            isDirectWhatsmeow.value &&
-            props.chat.id === conversationId
-          ) {
-            reconnectTimer = setTimeout(() => {
-              ensureSocket().catch(() => {});
-            }, 10000);
-          }
+          scheduleReconnect();
         }
       };
       await new Promise((resolve, reject) => {
@@ -782,6 +780,29 @@ const ensureSocket = async () => {
     if (openingSocket === promise) openingSocket = null;
   }
 };
+
+function restoreListener() {
+  if (
+    disposed ||
+    !isDirectWhatsmeow.value ||
+    !props.chat.id ||
+    socket ||
+    isInCall.value
+  )
+    return;
+  clearTimeout(reconnectTimer);
+  ensureSocket().catch(scheduleReconnect);
+}
+
+scheduleReconnect = () => {
+  clearTimeout(reconnectTimer);
+  if (!disposed) reconnectTimer = setTimeout(restoreListener, 10000);
+};
+
+useEventListener(window, 'online', restoreListener);
+useEventListener(document, 'visibilitychange', () => {
+  if (document.visibilityState === 'visible') restoreListener();
+});
 
 const startCall = async video => {
   if (busy.value || !['idle', 'ended'].includes(state.value)) return;
@@ -891,7 +912,7 @@ watch(
       socketConversationId = null;
       resetCall();
       if (isDirectWhatsmeow.value && props.chat.id) {
-        ensureSocket().catch(() => {});
+        restoreListener();
       }
     }
   },
@@ -905,16 +926,18 @@ const handleCallBack = ({ conversationId, video }) => {
 
 onMounted(() => {
   loadDevices().catch(() => {});
-  navigator.mediaDevices.addEventListener('devicechange', loadDevices);
+  navigator.mediaDevices?.addEventListener('devicechange', loadDevices);
   emitter.on(BUS_EVENTS.WHATSMEOW_START_CALL, handleCallBack);
 });
 
 onBeforeUnmount(() => {
   emitter.off(BUS_EVENTS.WHATSMEOW_START_CALL, handleCallBack);
-  navigator.mediaDevices.removeEventListener('devicechange', loadDevices);
+  disposed = true;
+  navigator.mediaDevices?.removeEventListener('devicechange', loadDevices);
   clearTimeout(reconnectTimer);
   if (isInCall.value) sendCommand('hangup');
   socket?.close();
+  socket = null;
   resetCall();
 });
 </script>

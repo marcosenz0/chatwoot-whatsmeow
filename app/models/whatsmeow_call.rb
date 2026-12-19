@@ -10,6 +10,13 @@ class WhatsmeowCall < ApplicationRecord
   validates :direction, inclusion: { in: %w[incoming outgoing] }
   validates :status, inclusion: { in: %w[ringing connected completed missed unanswered declined failed] }
 
+  # A missing end event is not evidence of a missed call and must never trigger a reply.
+  def display_status
+    return 'failed' if status == 'ringing' && started_at < 3.minutes.ago && ended_at.nil?
+
+    status
+  end
+
   def duration_seconds
     return 0 unless connected_at && ended_at
 

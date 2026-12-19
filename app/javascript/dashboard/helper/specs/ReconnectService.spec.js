@@ -56,6 +56,7 @@ describe('ReconnectService', () => {
   });
 
   afterEach(() => {
+    reconnectService.disconnect();
     vi.clearAllMocks();
   });
 
@@ -351,6 +352,33 @@ describe('ReconnectService', () => {
         2
       );
     });
+  });
+
+  it('checks visible chats without requiring a disconnect and skips suspended tabs', async () => {
+    routerMock.currentRoute.value.params.conversation_id = '31';
+    isAConversationRoute.mockReturnValue(true);
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'hidden',
+    });
+    await reconnectService.checkForeground();
+    expect(storeMock.dispatch).not.toHaveBeenCalled();
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    await Promise.all([
+      reconnectService.checkForeground(),
+      reconnectService.checkForeground(),
+    ]);
+    expect(storeMock.dispatch).toHaveBeenCalledTimes(2);
+    expect(storeMock.dispatch).toHaveBeenCalledWith(
+      'refreshConversationSummaries'
+    );
+    expect(storeMock.dispatch).toHaveBeenCalledWith(
+      'syncActiveConversationMessages',
+      { conversationId: 31 }
+    );
   });
 
   describe('browser resume', () => {

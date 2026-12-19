@@ -18,7 +18,7 @@ module Whatsmeow::StatusPayloadable
       inbox_name: status_inbox&.name,
       contact: contact_payload(status.contact),
       sender_jid: status.sender_jid,
-      sender_name: status.sender_name,
+      sender_name: status_inbox ? status.sender_name : (status.contact&.name.presence || status.sender_name),
       sender_phone: status.sender_phone,
       from_me: status_inbox.present?,
       record_from_me: status.from_me,

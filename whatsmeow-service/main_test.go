@@ -199,7 +199,7 @@ func TestResolveMessageContactHonorsDirectionalPrimaryBeforeLaterPhone(t *testin
 }
 
 func TestExtractAdContextSanitizesMetadataAndIncludesThumbnail(t *testing.T) {
-	title := " AnÃºncio de teste "
+	title := " Anúncio de teste "
 	mediaURL := "https://cdn.example.com/ad.jpg"
 	unsafeSourceURL := "javascript:alert(1)"
 	ctwaClid := "clid-123"
@@ -225,7 +225,7 @@ func TestExtractAdContextSanitizesMetadataAndIncludesThumbnail(t *testing.T) {
 	if adContext == nil {
 		t.Fatal("expected ExternalAdReply context")
 	}
-	if adContext.Title != "AnÃºncio de teste" || adContext.CTWAClid != ctwaClid || adContext.AdType != "ctwa" {
+	if adContext.Title != "Anúncio de teste" || adContext.CTWAClid != ctwaClid || adContext.AdType != "ctwa" {
 		t.Fatalf("unexpected ad metadata: %+v", adContext)
 	}
 	if adContext.MediaURL != mediaURL || adContext.SourceURL != "" {

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
 import WhatsappProfileAPI from 'dashboard/api/whatsappProfile';
@@ -65,6 +65,7 @@ const close = () => {
   requestId += 1;
   loading.value = false;
 };
+watch(() => [props.contactId, props.inboxId], close);
 </script>
 
 <template>

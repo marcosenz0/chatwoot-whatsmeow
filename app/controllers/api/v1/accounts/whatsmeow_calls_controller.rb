@@ -57,7 +57,7 @@ class Api::V1::Accounts::WhatsmeowCallsController < Api::V1::Accounts::BaseContr
       **call_identity(call),
       avatar_url: call.contact&.avatar_url,
       direction: call.direction,
-      status: call.status,
+      status: call.display_status,
       video: call.video,
       started_at: call.started_at,
       duration_seconds: call.duration_seconds

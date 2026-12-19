@@ -93,6 +93,12 @@ whatsmeow_purge_old_attachments_job:
   class: 'Whatsmeow::PurgeOldAttachmentsJob'
   queue: housekeeping
 
+# Catch address book updates missed while a paired device was offline.
+whatsmeow_contact_profiles:
+  cron: '17,47 * * * *'
+  class: 'Whatsmeow::ContactProfileSyncJob'
+  queue: low
+
 # Status media disappears from the UI at expires_at and is purged hourly.
 whatsmeow_purge_expired_statuses_job:
   cron: '20 * * * *'

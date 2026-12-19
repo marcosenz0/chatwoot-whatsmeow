@@ -440,6 +440,22 @@ export default {
         }
       });
     },
+    'currentChat.messages': function (messages, previous) {
+      const panel = this.conversationPanel;
+      if (
+        !panel ||
+        !previous ||
+        !messages ||
+        this.$route.query.messageId ||
+        messages.length <= previous.length ||
+        panel.scrollHeight - panel.scrollTop - panel.clientHeight > 64
+      )
+        return;
+      this.$nextTick(() => {
+        if (this.currentChat.messages === messages)
+          panel.scrollTop = panel.scrollHeight;
+      });
+    },
     currentChat(newChat, oldChat) {
       if (newChat.id === oldChat.id) {
         return;
@@ -523,13 +539,6 @@ export default {
     },
     scrollToBottom() {
       this.isProgrammaticScroll = true;
-      const relevantMessages = [];
-
-      // label suggestions are not part of the messages list
-      // so we need to handle them separately
-      const labelSuggestions =
-        this.conversationPanel.querySelector('.label-suggestion');
-
       // if there are unread messages, scroll to the first unread message
       if (this.unreadMessageCount > 0) {
         const scrollTop = getUnreadScrollTop(

@@ -30,6 +30,13 @@ import { applyRoleFilter } from './helpers';
 
 // Page size MessageFinder uses when walking backwards through a conversation.
 const MESSAGES_PER_PAGE = 20;
+const FORWARD_PAGE_SIZE = 100;
+const lastPersistedId = messages =>
+  messages.reduce(
+    (id, message) =>
+      Number.isInteger(message.id) ? Math.max(id, message.id) : id,
+    0
+  ) || undefined;
 
 const pendingHistoryRequests = new Map();
 
@@ -234,51 +241,121 @@ const actions = {
     }
   },
 
+  // Reconcile the head of the current view without resetting pagination or loading indicators.
+  async refreshConversationSummaries({ commit, state, rootGetters }) {
+    if (state.listLoadingStatus) return;
+    const filters = state.conversationFilters;
+    const applied = state.appliedFilters;
+    const folder = rootGetters['customViews/getActiveConversationFolder'];
+    const query = rootGetters.getAppliedConversationFiltersQuery;
+    const queryData = query?.payload?.length ? query : folder?.query;
+    const { url } = ConversationApi;
+    const {
+      data: {
+        data: { payload },
+      },
+    } = queryData
+      ? await ConversationApi.filter({
+          queryData,
+          page: 1,
+          sortBy: state.appliedFiltersSortBy || state.chatSortFilter,
+        })
+      : await ConversationApi.get({ ...filters, page: 1, updatedWithin: null });
+    if (
+      url !== ConversationApi.url ||
+      filters !== state.conversationFilters ||
+      applied !== state.appliedFilters ||
+      folder !== rootGetters['customViews/getActiveConversationFolder'] ||
+      state.listLoadingStatus
+    )
+      return;
+
+    const existing = new Map(
+      state.allConversations.map(chat => [chat.id, chat])
+    );
+    const changed = payload.filter(chat => {
+      const local = existing.get(chat.id);
+      if (!local) return true;
+      if (local.last_activity_at > chat.last_activity_at) return false;
+      const sender = rootGetters['contacts/getContact'](chat.meta.sender.id);
+      return (
+        local.updated_at !== chat.updated_at ||
+        local.last_message_at !== chat.last_message_at ||
+        local.unread_count !== chat.unread_count ||
+        sender?.name !== chat.meta.sender.name ||
+        sender?.thumbnail !== chat.meta.sender.thumbnail
+      );
+    });
+    if (!changed.length) return;
+    commit(types.SET_ALL_CONVERSATION, changed);
+    changed.forEach(chat =>
+      commit(`contacts/${types.SET_CONTACT_ITEM}`, chat.meta.sender)
+    );
+  },
+
   syncActiveConversationMessages: async (
     { commit, state, dispatch },
     { conversationId }
   ) => {
-    const { allConversations, syncConversationsMessages } = state;
-    const lastMessageId = syncConversationsMessages[conversationId];
-    const selectedChat = allConversations.find(
-      conversation => conversation.id === conversationId
-    );
-    if (!selectedChat) return;
+    const chat = () =>
+      state.allConversations.find(item => item.id === conversationId);
+    if (!chat()) return;
+    const { url } = MessageApi;
+    let after =
+      state.syncConversationsMessages[conversationId] ||
+      lastPersistedId(chat().messages);
+    const retrieved = [];
+    let meta;
     try {
-      const { messages } = selectedChat;
-      // Fetch all the messages after the last message id
-      const {
-        data: { meta, payload },
-      } = await MessageApi.getPreviousMessages({
-        conversationId,
-        after: lastMessageId,
-      });
+      let more;
+      do {
+        // Each page starts at the preceding response's last ID.
+        // eslint-disable-next-line no-await-in-loop
+        const { data } = await MessageApi.getPreviousMessages({
+          conversationId,
+          after,
+        });
+        if (
+          url !== MessageApi.url ||
+          !chat() ||
+          (state.selectedChatId && state.selectedChatId !== conversationId)
+        )
+          return;
+        meta = data.meta;
+        retrieved.push(...data.payload);
+        const next = lastPersistedId(data.payload);
+        more =
+          after && data.payload.length === FORWARD_PAGE_SIZE && next > after;
+        after = next || after;
+      } while (more);
+    } catch {
+      // Leave the cursor intact for the next visible check.
+      return;
+    }
+
+    // Re-read the live array after the request. Cable may have appended messages in the meantime.
+    const { messages } = chat();
+    const seen = new Set(messages.map(message => message.id));
+    const missing = retrieved.filter(message => !seen.has(message.id));
+    if (missing.length) {
       commit(`conversationMetadata/${types.SET_CONVERSATION_METADATA}`, {
         id: conversationId,
         data: meta,
       });
-      // Find the messages that are not already present in the store
-      const missingMessages = payload.filter(
-        message => !messages.find(item => item.id === message.id)
+      const sorted = [...messages, ...missing].sort(
+        (a, b) => a.created_at - b.created_at || a.id - b.id
       );
-      selectedChat.messages.push(...missingMessages);
-      // Sort the messages by created_at
-      const sortedMessages = selectedChat.messages.sort(
-        (a, b) => new Date(a.created_at) - new Date(b.created_at)
-      );
-      commit(types.SET_MISSING_MESSAGES, {
-        id: conversationId,
-        data: sortedMessages,
-      });
-      commit(types.SET_LAST_MESSAGE_ID_IN_SYNC_CONVERSATION, {
-        conversationId,
-        messageId: null,
-      });
+      commit(types.SET_MISSING_MESSAGES, { id: conversationId, data: sorted });
       dispatch('autoTranslateMessages', conversationId);
-      dispatch('markMessagesRead', { id: conversationId }, { root: true });
-    } catch (error) {
-      // Handle error
     }
+    commit(types.SET_LAST_MESSAGE_ID_IN_SYNC_CONVERSATION, {
+      conversationId,
+      messageId:
+        Math.max(
+          after || 0,
+          state.syncConversationsMessages[conversationId] || 0
+        ) || null,
+    });
   },
 
   setConversationLastMessageId: async (
@@ -291,11 +368,11 @@ const actions = {
     );
     if (!selectedChat) return;
     const { messages } = selectedChat;
-    const lastMessage = messages.last();
-    if (!lastMessage) return;
+    const messageId = lastPersistedId(messages);
+    if (!messageId || state.syncConversationsMessages[conversationId]) return;
     commit(types.SET_LAST_MESSAGE_ID_IN_SYNC_CONVERSATION, {
       conversationId,
-      messageId: lastMessage.id,
+      messageId,
     });
   },
 

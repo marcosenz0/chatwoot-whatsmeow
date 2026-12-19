@@ -966,9 +966,54 @@ describe('#addMentions', () => {
       ],
       [
         'SET_LAST_MESSAGE_ID_FOR_SYNC_CONVERSATION',
-        { conversationId: 1, messageId: null },
+        { conversationId: 1, messageId: 2 },
       ],
     ]);
+  });
+
+  it('recovers every page, preserving live messages and local drafts without a read receipt', async () => {
+    const messages = [
+      { id: 1, created_at: 1 },
+      { id: 'local', created_at: 500 },
+    ];
+    const state = {
+      selectedChatId: 1,
+      allConversations: [{ id: 1, messages }],
+      syncConversationsMessages: {},
+    };
+    const page = Array.from({ length: 100 }, (_, i) => ({
+      id: i + 2,
+      created_at: i + 2,
+    }));
+    axios.get
+      .mockResolvedValueOnce({ data: { payload: page } })
+      .mockImplementationOnce(async () => {
+        messages.push({ id: 102, created_at: 102 });
+        return {
+          data: {
+            payload: [
+              { id: 102, created_at: 102 },
+              { id: 103, created_at: 4 },
+            ],
+          },
+        };
+      });
+    await actions.syncActiveConversationMessages(
+      { commit, dispatch, state },
+      { conversationId: 1 }
+    );
+    expect(axios.get.mock.calls.at(-1)[1].params.after).toBe(101);
+    const merged = commit.mock.calls.find(
+      ([key]) => key === types.SET_MISSING_MESSAGES
+    )[1].data;
+    expect(merged).toHaveLength(104);
+    expect(merged.at(-1).id).toBe('local');
+    expect(merged[4].id).toBe(103);
+    expect(dispatch).not.toHaveBeenCalledWith(
+      'markMessagesRead',
+      expect.anything(),
+      expect.anything()
+    );
   });
 
   describe('#fetchAllAttachments', () => {

@@ -97,6 +97,9 @@ class Api::V1::Accounts::ContactsController < Api::V1::Accounts::BaseController
   def update
     ActiveRecord::Base.transaction do
       @contact.assign_attributes(contact_update_params)
+      if @contact.name_changed? && @contact.inboxes.exists?(channel_type: 'Channel::Whatsmeow')
+        @contact.additional_attributes = @contact.additional_attributes.to_h.merge('whatsmeow_manual_name' => @contact.name)
+      end
       Contacts::CompanyAssociationService.new.associate_company_from_name(@contact) if params[:resolve_legacy_company].to_s == 'true'
       @contact.save!
     end

@@ -482,7 +482,7 @@ class Whatsmeow::IncomingMessageService
     return true unless contact.avatar.attached?
 
     checked_at = (contact.additional_attributes || {})['whatsmeow_profile_picture_checked_at']
-    checked_at.blank? || Time.zone.parse(checked_at) < 24.hours.ago
+    checked_at.blank? || Time.zone.parse(checked_at) < Whatsmeow::ProfilePictureSyncJob::REFRESH_INTERVAL.ago
   rescue ArgumentError
     true
   end

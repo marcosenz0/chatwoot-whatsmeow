@@ -7,6 +7,7 @@ import {
 } from 'dashboard/helper/routeHelpers';
 
 const MAX_DISCONNECT_SECONDS = 10800;
+const CHECK_INTERVAL = 20000;
 
 class ReconnectService {
   constructor(store, router) {
@@ -21,6 +22,8 @@ class ReconnectService {
   disconnect = () => this.removeEventListeners();
 
   setupEventListeners = () => {
+    this.checkTimer = window.setInterval(this.checkForeground, CHECK_INTERVAL);
+    window.addEventListener('focus', this.checkForeground);
     window.addEventListener('online', this.handleOnlineEvent);
     window.addEventListener('pageshow', this.handlePageShow);
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
@@ -29,6 +32,8 @@ class ReconnectService {
   };
 
   removeEventListeners = () => {
+    window.clearInterval(this.checkTimer);
+    window.removeEventListener('focus', this.checkForeground);
     window.removeEventListener('online', this.handleOnlineEvent);
     window.removeEventListener('pageshow', this.handlePageShow);
     document.removeEventListener(
@@ -55,10 +60,39 @@ class ReconnectService {
 
   handleVisibilityChange = () => {
     if (document.visibilityState === 'visible') this.onReconnect();
+    else this.setConversationLastMessageId();
   };
 
   handlePageShow = event => {
     if (event.persisted) this.onReconnect();
+  };
+
+  // A tab may resume with an open socket even though Chrome suspended event delivery.
+  checkForeground = async () => {
+    const { name, params, query } = this.router.currentRoute.value;
+    if (
+      document.visibilityState !== 'visible' ||
+      !navigator.onLine ||
+      this.refreshPromise ||
+      this.checking ||
+      !isAConversationRoute(name, true)
+    )
+      return;
+
+    this.checking = true;
+    try {
+      const tasks = [this.store.dispatch('refreshConversationSummaries')];
+      if (params.conversation_id && !query?.messageId) {
+        tasks.push(
+          this.store.dispatch('syncActiveConversationMessages', {
+            conversationId: Number(params.conversation_id),
+          })
+        );
+      }
+      await Promise.allSettled(tasks);
+    } finally {
+      this.checking = false;
+    }
   };
 
   fetchConversations = async () => {
@@ -103,6 +137,7 @@ class ReconnectService {
       this.router.currentRoute.value.params;
     if (conversationId) {
       await this.store.dispatch('getConversation', Number(conversationId));
+      if (this.router.currentRoute.value.query?.messageId) return;
       await this.store.dispatch('syncActiveConversationMessages', {
         conversationId: Number(conversationId),
       });
@@ -127,8 +162,10 @@ class ReconnectService {
   handleRouteSpecificFetch = async () => {
     const currentRoute = this.router.currentRoute.value.name;
     if (isAConversationRoute(currentRoute, true)) {
-      await this.fetchConversationsOnReconnect();
-      await this.refreshActiveConversationOnReconnect();
+      await Promise.all([
+        this.fetchConversationsOnReconnect(),
+        this.refreshActiveConversationOnReconnect(),
+      ]);
     } else if (isAInboxViewRoute(currentRoute, true)) {
       await this.fetchNotificationsOnReconnect(
         this.store.getters['notifications/getNotificationFilters']
@@ -153,11 +190,12 @@ class ReconnectService {
 
   onReconnect = () => {
     if (!this.refreshPromise) {
-      this.refreshPromise = Promise.resolve(
-        this.store.dispatch('accounts/get', { silent: true })
-      )
-        .then(() => this.handleRouteSpecificFetch())
-        .then(() => this.revalidateCaches())
+      this.refreshPromise = Promise.allSettled([
+        this.handleRouteSpecificFetch(),
+        Promise.resolve(
+          this.store.dispatch('accounts/get', { silent: true })
+        ).then(() => this.revalidateCaches()),
+      ])
         .then(() => {
           this.disconnectTime = null;
           emitter.emit(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED);

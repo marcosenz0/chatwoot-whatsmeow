@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useEventListener } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
@@ -34,6 +35,7 @@ const duration = ref(30);
 const loading = ref(false);
 const acting = ref(false);
 let pollTimer;
+let fetching = false;
 
 const favoriteStorageKey = computed(
   () =>
@@ -66,6 +68,7 @@ const formatTime = value =>
     minute: '2-digit',
   }).format(new Date(value));
 const callLabel = call => {
+  if (call.status === 'failed') return t('CONVERSATION.WHATSMEOW_CALL.ENDED');
   if (call.status === 'missed') return t('WHATSAPP_CALLS.MISSED');
   if (call.status === 'unanswered') return t('WHATSAPP_CALLS.UNANSWERED');
   if (call.status === 'declined') return t('WHATSAPP_CALLS.DECLINED');
@@ -90,12 +93,15 @@ const isFavorite = item =>
   favorites.value.some(favorite => favoriteKey(favorite) === favoriteKey(item));
 
 const fetchCalls = async () => {
+  if (fetching || document.visibilityState === 'hidden') return;
+  fetching = true;
   try {
     const { data } = await WhatsmeowCallsAPI.getAll();
     calls.value = data.payload;
   } catch {
-    useAlert(t('WHATSAPP_CALLS.ERROR'));
+    if (loading.value) useAlert(t('WHATSAPP_CALLS.ERROR'));
   } finally {
+    fetching = false;
     loading.value = false;
   }
 };
@@ -243,7 +249,10 @@ const downloadEvent = async () => {
   useAlert(t('WHATSAPP_CALLS.CALENDAR_READY'));
 };
 
+useEventListener(document, 'visibilitychange', fetchCalls);
+useEventListener(window, 'online', fetchCalls);
 onMounted(async () => {
+  pollTimer = setInterval(fetchCalls, 10000);
   if (!inboxes.value.length) await store.dispatch('inboxes/get');
   selectedInboxId.value = whatsmeowInboxes.value[0]?.id || '';
   try {
@@ -254,8 +263,7 @@ onMounted(async () => {
     favorites.value = [];
   }
   loading.value = true;
-  await fetchCalls();
-  pollTimer = setInterval(fetchCalls, 15000);
+  fetchCalls();
 });
 onBeforeUnmount(() => clearInterval(pollTimer));
 </script>
