@@ -1,5 +1,9 @@
 # Whatsmeow Fork Progress
 
+## Atualização de 19/12/2026
+
+A principal, o MX e a MD receberam a recuperação de mensagens ao retomar a aba, a conferência da agenda e das fotos e as correções de Status e ligações. Consulte o [registro da publicação, validações e limites](whatsmeow-realtime-profiles-2026-12-19.md). As versões abaixo são históricas.
+
 Atualização posterior em 02/10/2026: principal, MX e MD usam `fork-9fe40d2c82c7499696b42f945ca4afa6fcbb4704` nos seis serviços web/Sidekiq. Links nas descrições, nove membros na lateral e janela pesquisável com menu de contato/conversa foram publicados. Go e sessões preservados. Leia [whatsmeow-group-links-members-2026-10-02.md](whatsmeow-group-links-members-2026-10-02.md) para a validação atual e a limitação do código de segurança. As imagens abaixo registram a entrega anterior.
 
 ## Estado atual: correções de favoritas e grupos (02/10/2026)
