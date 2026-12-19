@@ -691,3 +691,9 @@ func TestInboxStatusAudience(t *testing.T) {
 		t.Fatalf("invalid recipients: %v", got)
 	}
 }
+
+func TestInboundRestartWindow(t *testing.T) {
+	if webhookAttempts("message") != 7 || webhookAttempts("typing") != 4 || webhookAttempts("receipt") != 4 {
+		t.Fatal("wrong webhook restart window")
+	}
+}

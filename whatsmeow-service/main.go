@@ -6470,7 +6470,8 @@ func sendWebhookNotification(accountID string, channelID string, payload map[str
 
 	go func() {
 		client := &http.Client{Timeout: 60 * time.Second}
-		for attempt := 1; attempt <= 4; attempt++ {
+		attempts := webhookAttempts(eventName)
+		for attempt := 1; attempt <= attempts; attempt++ {
 			req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
 			if err != nil {
 				log.Printf("Failed to create %s webhook callback request: %v", eventName, err)
@@ -6490,7 +6491,7 @@ func sendWebhookNotification(accountID string, channelID string, payload map[str
 				}
 			}
 
-			if attempt == 4 {
+			if attempt == attempts {
 				if requestErr != nil {
 					log.Printf("Failed to send %s webhook callback on channel %s after %d attempts: %v", eventName, channelID, attempt, requestErr)
 				} else {
@@ -6500,10 +6501,21 @@ func sendWebhookNotification(accountID string, channelID string, payload map[str
 			}
 
 			delay := time.Duration(1<<(attempt-1)) * time.Second
-			log.Printf("Retrying %s webhook callback on channel %s in %s (attempt %d/4)", eventName, channelID, delay, attempt+1)
+			log.Printf("Retrying %s webhook callback on channel %s in %s (attempt %d/%d)", eventName, channelID, delay, attempt+1, attempts)
 			time.Sleep(delay)
 		}
 	}()
+}
+
+// These inbound records are deduplicated by provider ID. Give Rails time to
+// restart, but do not replay transient typing/presence or outgoing requests.
+func webhookAttempts(event string) int {
+	switch event {
+	case "message", "status", "call_started", "call_connected", "call_ended":
+		return 7
+	default:
+		return 4
+	}
 }
 
 func shouldRetryWebhookStatus(statusCode int) bool {
