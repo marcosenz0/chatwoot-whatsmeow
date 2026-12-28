@@ -1,5 +1,9 @@
 # Whatsmeow Fork Progress
 
+## Atualização de 28/12/2026
+
+A principal, o MX e a MD receberam a lista por última mensagem pública, o horário único, os pontos animados de digitação e a tradução do cartão de anúncio. O processamento de eventos, webhooks e respostas em produção usa o Sidekiq. Consulte o [registro da troca gradual, da validação do funil e dos limites do vídeo](conversations-list-funnel-2026-12-28.md).
+
 ## Atualização de 19/12/2026
 
 A principal, o MX e a MD receberam a recuperação de mensagens ao retomar a aba, a conferência da agenda e das fotos e as correções de Status e ligações. Consulte o [registro da publicação, validações e limites](whatsmeow-realtime-profiles-2026-12-19.md). As versões abaixo são históricas.
