@@ -1,4 +1,6 @@
 class EventDispatcherJob < ApplicationJob
+  self.queue_adapter = :sidekiq if Rails.env.production?
+
   queue_as :critical
 
   def perform(event_name, timestamp, data)

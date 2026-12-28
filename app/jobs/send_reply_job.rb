@@ -1,4 +1,6 @@
 class SendReplyJob < ApplicationJob
+  self.queue_adapter = :sidekiq if Rails.env.production?
+
   queue_as :high
 
   CHANNEL_SERVICES = {

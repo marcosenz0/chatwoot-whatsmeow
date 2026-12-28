@@ -1,4 +1,6 @@
 class WebhookJob < ApplicationJob
+  self.queue_adapter = :sidekiq if Rails.env.production?
+
   queue_as :medium
   #  There are 3 types of webhooks, account, inbox and agent_bot
   def perform(url, payload, webhook_type = :account_webhook, secret: nil, delivery_id: nil)

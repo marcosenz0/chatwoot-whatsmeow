@@ -186,6 +186,12 @@ jobs:
           spec/finders/conversation_finder_spec.rb
           spec/services/conversations/sort_service_spec.rb
           spec/jobs/migration/backfill_conversation_last_message_at_job_spec.rb
+          spec/jobs/event_dispatcher_job_spec.rb
+          spec/jobs/webhook_job_spec.rb
+          spec/jobs/send_reply_job_spec.rb
+          spec/enterprise/jobs/send_reply_job_spec.rb
+          spec/listeners/webhook_listener_spec.rb
+          spec/lib/webhooks/trigger_spec.rb
           spec/services/facebook/send_on_facebook_service_spec.rb
           spec/services/instagram/send_on_instagram_service_spec.rb
           spec/services/instagram/messenger/send_on_instagram_service_spec.rb
@@ -197,6 +203,9 @@ jobs:
           app/models/concerns/marcosx_ai_audience.rb
           app/services/marcosx_ai
           app/jobs/marcosx_ai
+          app/jobs/event_dispatcher_job.rb
+          app/jobs/webhook_job.rb
+          app/jobs/send_reply_job.rb
           app/listeners/marcosx_ai_listener.rb
           app/services/whatsmeow/typing_status_service.rb
           app/services/whatsmeow/verified_phone_alias.rb
