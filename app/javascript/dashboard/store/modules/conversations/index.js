@@ -51,6 +51,8 @@ const advanceLastMessageAt = (conversation, timestamp) => {
   }
 };
 
+const compareMessageTime = (a, b) => a.created_at - b.created_at || a.id - b.id;
+
 // mutations
 export const mutations = {
   [types.SET_ALL_CONVERSATION](_state, conversationList) {
@@ -286,21 +288,22 @@ export const mutations = {
     if (pendingMessageIndex !== -1) {
       chat.messages[pendingMessageIndex] = message;
     } else {
+      const previous = chat.messages.at(-1);
+      const outOfOrder = previous && compareMessageTime(message, previous) < 0;
       chat.messages.push(message);
       chat.timestamp = Math.max(chat.timestamp || 0, message.created_at);
       chat.last_activity_at = Math.max(
         chat.last_activity_at || 0,
         message.created_at
       );
-      if (message.content_attributes?.historical) {
-        chat.messages.sort(
-          (a, b) => a.created_at - b.created_at || a.id - b.id
-        );
+      if (outOfOrder || message.content_attributes?.historical) {
+        chat.messages.sort(compareMessageTime);
       }
       const { conversation: { unread_count: unreadCount = 0 } = {} } = message;
       chat.unread_count = unreadCount;
       if (
         selectedChatId === conversationId &&
+        !outOfOrder &&
         !message.content_attributes?.historical
       ) {
         emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE);

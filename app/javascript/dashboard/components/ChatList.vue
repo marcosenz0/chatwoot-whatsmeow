@@ -62,7 +62,6 @@ import {
   filterByHiddenGroups,
   isWhatsmeowGroupConversation,
   isTelegramConversationHidden,
-  isLastMessageSort,
   sortComparator,
 } from '../store/modules/conversations/helpers';
 import { CONVERSATION_EVENTS } from '../helper/AnalyticsHelper/events';
@@ -163,7 +162,12 @@ const activeAssigneeTab = ref(wootConstants.ASSIGNEE_TYPE.ME);
 const activeStatus = ref(wootConstants.STATUS_TYPE.OPEN);
 const sortOptions = useMapGetter('getConversationSortOptions');
 const accountUIFlags = useMapGetter('accounts/getUIFlags');
-const activeSortBy = ref(wootConstants.SORT_BY_TYPE.LAST_ACTIVITY_AT_DESC);
+const defaultSort = computed(() =>
+  sortOptions.value.includes(wootConstants.SORT_BY_TYPE.LAST_MESSAGE_AT_DESC)
+    ? wootConstants.SORT_BY_TYPE.LAST_MESSAGE_AT_DESC
+    : wootConstants.SORT_BY_TYPE.LAST_ACTIVITY_AT_DESC
+);
+const activeSortBy = ref(defaultSort.value);
 const showAdvancedFilters = ref(false);
 // chatsOnView is to store the chats that are currently visible on the screen,
 // which mirrors the conversationList.
@@ -581,7 +585,7 @@ async function fetchConversationSearchResults(query, requestToken) {
     } = await ConversationApi.get({
       contactQuery: query,
       page: 1,
-      sortBy: wootConstants.SORT_BY_TYPE.LAST_ACTIVITY_AT_DESC,
+      sortBy: defaultSort.value,
     });
 
     if (requestToken !== conversationSearchRequestToken) return;
@@ -608,7 +612,7 @@ function setFiltersFromUISettings() {
   activeStatus.value = status || wootConstants.STATUS_TYPE.OPEN;
   activeSortBy.value = sortOptions.value.includes(orderBy)
     ? orderBy
-    : wootConstants.SORT_BY_TYPE.LAST_ACTIVITY_AT_DESC;
+    : defaultSort.value;
 }
 
 function emitConversationLoaded() {
@@ -1107,8 +1111,8 @@ useEmitter(CMD_SWITCH_TAB, updateAssigneeTab);
 useEmitter(CMD_MARK_UNREAD, markAsUnread);
 
 function initializeConversationList() {
-  store.dispatch('setChatListFilters', conversationFilters.value);
   setFiltersFromUISettings();
+  store.dispatch('setChatListFilters', conversationFilters.value);
   store.dispatch('setChatStatusFilter', activeStatus.value);
   store.dispatch('setChatSortFilter', activeSortBy.value);
   store.dispatch('pipelines/get');
@@ -1119,9 +1123,8 @@ function initializeConversationList() {
 }
 
 onMounted(() => {
-  const savedSort = uiSettings.value.conversations_filter_by?.order_by;
-  // Restore account-gated sorts after the in-flight account request settles.
-  if (isLastMessageSort(savedSort) && accountUIFlags.value.isFetchingItem) {
+  // The default order also depends on the account's last-message feature.
+  if (accountUIFlags.value.isFetchingItem) {
     watch(
       () => accountUIFlags.value.isFetchingItem,
       initializeConversationList,

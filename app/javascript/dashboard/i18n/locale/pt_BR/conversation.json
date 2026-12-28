@@ -56,6 +56,9 @@
       "CONNECTION_LOST": "A conexão foi interrompida. Tente ligar novamente."
     },
     "404": "Desculpe, não conseguimos encontrar a conversa. Por favor, tente novamente",
+    "WHATSMEOW_AD": {
+      "LEAD": "Cliente de anúncio"
+    },
     "REFERRAL": {
       "AD_LABEL": "Anúncio",
       "POST_LABEL": "Postagem",

@@ -55,13 +55,13 @@ import { META_RESTRICTION_STATUS_URL } from 'dashboard/constants/globals';
 import { SESSION_STORAGE_KEYS } from 'dashboard/constants/sessionStorage';
 import { CONVERSATION_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
+import TypingText from 'next/Conversation/ConversationCard/TypingText.vue';
 import { calculateScrollTop } from './helpers/scrollTopCalculationHelper';
 import {
   captureTimelineAnchor,
   getTimelineEntries,
   getUnreadScrollTop,
 } from './helpers/campaignScrollAnchor';
-import { getTypingUsersText } from '../../../helper/commons';
 import ResizableEditorWrapper from './ResizableEditorWrapper.vue';
 import CollapsedReplyBar from './CollapsedReplyBar.vue';
 import ContactConversationLink from './ContactConversationLink.vue';
@@ -83,6 +83,7 @@ const FOLD_TRANSITION = {
 export default {
   components: {
     MessageList,
+    TypingText,
     ReplyBox,
     Banner,
     ContactConversationLink,
@@ -246,15 +247,6 @@ export default {
     },
     isAnyoneRecordingAudio() {
       return this.typingUsersList.some(user => user.typing_media === 'audio');
-    },
-    typingUserNames() {
-      const userList = this.typingUsersList;
-      if (this.isAnyoneTyping) {
-        const [i18nKey, params] = getTypingUsersText(userList);
-        return this.$t(i18nKey, params);
-      }
-
-      return '';
     },
     getMessages() {
       const clearedBefore = this.whatsmeowPreferences.get(
@@ -1180,12 +1172,7 @@ export default {
             v-if="isAnyoneRecordingAudio"
             class="i-lucide-mic mr-1.5 size-4"
           />
-          {{ typingUserNames }}
-          <img
-            class="w-6 ltr:ml-2 rtl:mr-2"
-            src="assets/images/typing.gif"
-            alt=""
-          />
+          <TypingText :users="typingUsersList" />
         </div>
       </div>
       <Transition v-bind="foldTransition">

@@ -1,5 +1,6 @@
 <script setup>
 import Icon from 'dashboard/components-next/icon/Icon.vue';
+import TypingText from './TypingText.vue';
 import MessagePreview from './MessagePreview.vue';
 import VoiceCallStatus from './VoiceCallStatus.vue';
 import UnreadBadge from './UnreadBadge.vue';
@@ -10,7 +11,7 @@ defineProps({
   voiceCallDirection: { type: String, default: '' },
   unreadCount: { type: Number, default: 0 },
   showExpandedPreview: { type: Boolean, default: false },
-  presenceText: { type: String, default: '' },
+  typingUsers: { type: Array, default: () => [] },
 });
 </script>
 
@@ -19,13 +20,12 @@ defineProps({
     class="grid grid-cols-[1fr_auto] gap-1.5"
     :class="showExpandedPreview ? 'items-end' : 'items-center'"
   >
-    <span
-      v-if="presenceText"
+    <TypingText
+      v-if="typingUsers.length"
       key="presence-preview"
-      class="truncate text-body-main font-medium text-n-teal-11"
-    >
-      {{ presenceText }}
-    </span>
+      :users="typingUsers"
+      class="text-body-main font-medium text-n-teal-11"
+    />
     <VoiceCallStatus
       v-else-if="voiceCallStatus"
       key="voice-status-row"

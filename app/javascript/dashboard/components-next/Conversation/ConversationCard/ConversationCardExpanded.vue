@@ -1,15 +1,13 @@
 <script setup>
 import { computed, useTemplateRef } from 'vue';
-import { useI18n } from 'vue-i18n';
 import { getLastMessage } from 'dashboard/helper/conversationHelper';
 import InboxName from 'dashboard/components-next/Conversation/InboxName.vue';
 import Avatar from 'next/avatar/Avatar.vue';
-import TimeAgo from 'dashboard/components/ui/TimeAgo.vue';
 import SLACardLabel from 'dashboard/components-next/Conversation/Sla/SLACardLabel.vue';
 import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import ConversationAiStatus from 'dashboard/components/widgets/conversation/ConversationAiStatus.vue';
-import { getTypingUsersText } from 'dashboard/helper/commons';
+import LastMessageTime from './LastMessageTime.vue';
 import CardStatusIcon from './CardStatusIcon.vue';
 import CardPriorityIcon from './CardPriorityIcon.vue';
 import CardLabels from './CardLabelsV5.vue';
@@ -38,7 +36,6 @@ const emit = defineEmits([
   'click',
   'contextmenu',
 ]);
-const { t } = useI18n();
 const CONVERSATION_FIRST_ORDER = {
   id: 'order-1 max-lg:w-auto',
   avatar: 'order-2',
@@ -65,13 +62,6 @@ const orderClass = key =>
   props.conversationFirst ? CONVERSATION_FIRST_ORDER[key] : undefined;
 
 const lastMessageInChat = computed(() => getLastMessage(props.chat));
-const presenceText = computed(() => {
-  if (!props.typingUsers.length) return '';
-
-  const [i18nKey, params] = getTypingUsersText(props.typingUsers);
-  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-  return t(i18nKey, params);
-});
 const showLabelsSection = computed(() => props.chat.labels?.length > 0);
 
 const voiceCallData = computed(() => {
@@ -242,7 +232,7 @@ const selectedModel = computed({
       <CardContent
         :class="orderClass('content')"
         :last-message="lastMessageInChat"
-        :presence-text="presenceText"
+        :typing-users="typingUsers"
         :voice-call-status="voiceCallData.status"
         :voice-call-direction="voiceCallData.direction"
         :unread-count="unreadCount"
@@ -275,15 +265,11 @@ const selectedModel = computed({
         <SLACardLabel ref="slaCardLabel" :chat="chat" />
       </div>
 
-      <div
-        class="flex-shrink-0 w-[4.375rem] text-end"
-        :class="orderClass('time')"
-      >
-        <TimeAgo
-          :conversation-id="chat.id"
-          :last-activity-timestamp="chat.timestamp"
-          :created-at-timestamp="chat.created_at"
-          class="font-440 !text-xs text-n-slate-11"
+      <div class="flex-shrink-0 w-20 text-end" :class="orderClass('time')">
+        <LastMessageTime
+          v-if="chat.last_message_at"
+          :timestamp="chat.last_message_at"
+          class="text-xs"
         />
       </div>
     </div>

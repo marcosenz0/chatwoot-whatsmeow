@@ -54,7 +54,7 @@ const adLink = computed(
     safeHttpUrl(valueFor('wtwaWebsiteUrl', 'wtwa_website_url'))
 );
 const title = computed(
-  () => valueFor('title', 'title') || t('CONVERSATION.WHATSMEOW_AD.TITLE')
+  () => valueFor('title', 'title') || t('CONVERSATION.REFERRAL.AD_LABEL')
 );
 const description = computed(
   () =>
@@ -132,7 +132,7 @@ const isVideo = computed(() => mediaType.value === 'video');
         rel="noreferrer noopener nofollow"
         class="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-n-brand hover:bg-n-alpha-black2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-brand"
       >
-        {{ t('CONVERSATION.WHATSMEOW_AD.VIEW') }}
+        {{ t('CONVERSATION.REFERRAL.VIEW_AD') }}
         <Icon icon="i-lucide-external-link" class="size-3" />
       </a>
     </div>

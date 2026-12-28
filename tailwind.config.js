@@ -241,6 +241,11 @@ const tailwindConfig = {
     },
     keyframes: {
       ...defaultTheme.keyframes,
+      'typing-dots': {
+        '0%': { clipPath: 'inset(0 66.67% 0 0)' },
+        '33.33%': { clipPath: 'inset(0 33.33% 0 0)' },
+        '66.67%, 100%': { clipPath: 'inset(0)' },
+      },
       wiggle: {
         '0%': { transform: 'translateX(0)' },
         '15%': { transform: 'translateX(0.375rem)' },
@@ -311,6 +316,7 @@ const tailwindConfig = {
     },
     animation: {
       ...defaultTheme.animation,
+      'typing-dots': 'typing-dots 1.2s step-end infinite',
       wiggle: 'wiggle 0.5s ease-in-out',
       'fade-in-up': 'fade-in-up 0.3s ease-out',
       'loader-pulse': 'loader-pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',

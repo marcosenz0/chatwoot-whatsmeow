@@ -760,9 +760,7 @@
       "UNAVAILABLE": "This saved sticker is unavailable. Remove it from favorites and save it again."
     },
     "WHATSMEOW_AD": {
-      "LEAD": "Lead from ad",
-      "TITLE": "Ad",
-      "VIEW": "View ad"
+      "LEAD": "Lead from ad"
     }
   },
   "EMAIL_TRANSCRIPT": {

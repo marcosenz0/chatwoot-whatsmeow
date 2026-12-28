@@ -1,7 +1,7 @@
 name: MarcoXIA validation and image
 on:
   push:
-    branches: [codex/chatwoot-live-dec, codex/composer-voice-cancel, codex/chat-media-presentation, codex/whatsapp-profile-fields-shortcut, codex/whatsmeow-canonical-recipient, codex/marcoxia-contact-format, codex/marcoxia-thinking-retry, codex/marcoxia-interface-manual, codex/marcoxia-prompt-presets, codex/marcoxia-groq-vision, codex/marcoxia-audio-draft-fix, codex/marcoxia-prompt-cache, codex/marcoxia-agents, codex/marcoxia-continuity, codex/marcoxia-presence, codex/marcoxia-memory-human, codex/marcoxia-ui-voice, codex/marcoxia-replies-voice, codex/marcoxia-design-refinement, codex/marcoxia-voice-files, codex/marcoxia-media-audio-fixes, codex/marcoxia-resource-batch, codex/marcoxia-audio-context, codex/marcoxia-audio-delivery, codex/marcoxia-pix-keys, codex/marcoxia-pix-selector, codex/marcoxia-panel-audience, codex/marcoxia-resource-library, codex/marcoxia-pending-replies, codex/marcoxia-reliability]
+    branches: [codex/chatwoot-list-ads, codex/chatwoot-live-dec, codex/composer-voice-cancel, codex/chat-media-presentation, codex/whatsapp-profile-fields-shortcut, codex/whatsmeow-canonical-recipient, codex/marcoxia-contact-format, codex/marcoxia-thinking-retry, codex/marcoxia-interface-manual, codex/marcoxia-prompt-presets, codex/marcoxia-groq-vision, codex/marcoxia-audio-draft-fix, codex/marcoxia-prompt-cache, codex/marcoxia-agents, codex/marcoxia-continuity, codex/marcoxia-presence, codex/marcoxia-memory-human, codex/marcoxia-ui-voice, codex/marcoxia-replies-voice, codex/marcoxia-design-refinement, codex/marcoxia-voice-files, codex/marcoxia-media-audio-fixes, codex/marcoxia-resource-batch, codex/marcoxia-audio-context, codex/marcoxia-audio-delivery, codex/marcoxia-pix-keys, codex/marcoxia-pix-selector, codex/marcoxia-panel-audience, codex/marcoxia-resource-library, codex/marcoxia-pending-replies, codex/marcoxia-reliability]
     paths: ['app/**', 'spec/**', 'db/**', 'config/**', 'lib/**', 'Dockerfile', '.github/workflows/marcoxia.yml']
   workflow_dispatch:
 permissions:
@@ -32,6 +32,8 @@ jobs:
           app/javascript/dashboard/components/specs/ConversationItem.spec.js
           app/javascript/dashboard/components-next/message
           app/javascript/dashboard/store/modules/specs/conversations/actions.spec.js
+          app/javascript/dashboard/store/modules/specs/conversations/helpers.spec.js
+          app/javascript/dashboard/store/modules/specs/conversations/getters.spec.js
           app/javascript/dashboard/store/modules/specs/conversations/mutations.spec.js
           app/javascript/dashboard/components/widgets/conversation/specs/ReplyBox.spec.js
           app/javascript/dashboard/helper/specs/instagramMediaHelper.spec.js
@@ -50,6 +52,9 @@ jobs:
           app/javascript/dashboard/components-next/sidebar/Sidebar.vue
           app/javascript/dashboard/routes/dashboard/settings/inbox/settingsPage/WhatsmeowBusinessProfile.vue
           app/javascript/dashboard/components/ChatList.vue
+          app/javascript/dashboard/components-next/Conversation/ConversationCard/TypingText.vue
+          app/javascript/dashboard/components-next/Conversation/ConversationCard/LastMessageTime.vue
+          app/javascript/dashboard/components-next/message/bubbles/WhatsmeowAdPreview.vue
           app/javascript/dashboard/App.vue
           app/javascript/dashboard/composables/useMarcosxAiBatches.js
           app/javascript/dashboard/components/widgets/conversation/ReplyBatchProgress.vue
@@ -179,6 +184,8 @@ jobs:
           spec/controllers/api/v1/accounts/inboxes_controller_spec.rb
           spec/controllers/api/v1/accounts/conversations/messages_controller_spec.rb
           spec/finders/conversation_finder_spec.rb
+          spec/services/conversations/sort_service_spec.rb
+          spec/jobs/migration/backfill_conversation_last_message_at_job_spec.rb
           spec/services/facebook/send_on_facebook_service_spec.rb
           spec/services/instagram/send_on_instagram_service_spec.rb
           spec/services/instagram/messenger/send_on_instagram_service_spec.rb
